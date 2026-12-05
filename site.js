@@ -100,6 +100,33 @@
   paint.addEventListener('click', (e) => { e.stopPropagation(); syncPop(); pop.classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.theme-pop')) pop.classList.remove('open'); });
 
+  // ---------- Mochi switcher: a tap on the status pill lists the remembered Mochis ----------
+  // (mochi-link.js keeps them; picking one makes it the active key and reloads the page)
+  const mpop = el('div', 'theme-pop mochi-pop');
+  document.body.appendChild(mpop);
+  const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function openSwitcher() {
+    const ML = window.MochiLink;
+    const list = ML ? ML.list() : [], cur = ML ? ML.active() : '';
+    mpop.innerHTML = '<h4>Mochi của bạn</h4>' + list.map((m) =>
+      `<button class="mrow${m.k === cur ? ' on' : ''}" data-k="${m.k}"><i></i>${escH(m.n)}${m.k === cur ? '<small>đang dùng</small>' : ''}</button>`).join('') +
+      '<a class="mrow add" href="cai-dat.html#ma">＋ Thêm hoặc quản lý Mochi</a>';
+    pop.classList.remove('open');
+    mpop.classList.add('open');
+  }
+  pill.addEventListener('click', (e) => {
+    if (!hasKey || !window.MochiLink) return;  // no key yet: the pill just opens Cài đặt
+    e.preventDefault(); e.stopPropagation();
+    if (mpop.classList.contains('open')) mpop.classList.remove('open'); else openSwitcher();
+  });
+  mpop.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    mpop.classList.remove('open');
+    if (b.dataset.k !== window.MochiLink.active() && window.MochiLink.use(b.dataset.k)) location.reload();
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.mochi-pop')) mpop.classList.remove('open'); });
+
   // ---------- quick search / commands (Ctrl+K) ----------
   const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
   const COMMANDS = [
@@ -197,7 +224,8 @@
       pill.hidden = false;
       pill.classList.toggle('on', online === true);
       pill.classList.toggle('off', online !== true && online !== 'nokey');
-      const t = online === true ? 'Mochi ' + (emoji || '') : online === false ? 'Mochi ngoại tuyến'
+      const ML = window.MochiLink, name = ML && ML.list().length > 1 ? ML.nameOf(ML.active()) : 'Mochi';
+      const t = online === true ? name + ' ' + (emoji || '') : online === false ? name + ' ngoại tuyến'
         : online === 'nokey' ? 'Chưa có mã' : 'Đang kết nối…';
       pill.querySelector('.txt').textContent = t;
       pill.title = online === true ? 'Mochi đang trực tuyến' : t;

@@ -51,6 +51,23 @@
   box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 30%, transparent); transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
 .feat:hover .ic { transform: rotate(-6deg) scale(1.06); }
 .feat b { display: block; margin-bottom: 2px; } .feat small { color: var(--muted); }
+/* several Mochis: one tile each (tap = control that one) + commands to all */
+.home .card.allcard { display: grid; grid-template-columns: 1fr 1.4fr; gap: 18px; }
+.mlist { display: grid; gap: 8px; align-content: start; }
+.mtile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface-solid);
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.mtile.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.mtile .e { font-size: 24px; line-height: 1; width: 28px; text-align: center; }
+.mtile div { flex: 1; min-width: 0; } .mtile b { display: block; } .mtile small { color: var(--muted); font-size: 12.5px; }
+.mtile i { width: 9px; height: 9px; border-radius: 50%; background: #f5b301; flex: none; }
+.mtile.online i { background: var(--ok); }
+.allsend > b { display: block; margin-bottom: 10px; }
+.allq { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.allq .q { padding: 10px 4px; font-size: 12px; } .allq .q span { font-size: 20px; }
+.alltext { display: flex; gap: 8px; margin-top: 10px; }
+.alltext input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface-solid); color: var(--text); }
+.alltext .btn { padding: 10px 16px; }
+@media (max-width: 860px) { .home .card.allcard { grid-template-columns: 1fr; } .allq { grid-template-columns: repeat(3, 1fr); } }
 .nokey { text-align: center; padding: 22px; margin-top: 16px; }
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 20px); opacity: 0; z-index: 80; transition: .25s; pointer-events: none;
   background: color-mix(in srgb, var(--text) 88%, transparent); color: var(--bg); padding: 11px 16px; border-radius: 14px; font-weight: 600; }

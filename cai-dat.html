@@ -16,8 +16,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="theme.js?v=20261270"></script>
 <link rel="stylesheet" href="site.css?v=20261280">
-<link rel="stylesheet" href="glass.css?v=20261270">
-<link rel="stylesheet" href="mochi-panel.css?v=20261260">
+<link rel="stylesheet" href="glass.css?v=20261300">
+<link rel="stylesheet" href="mochi-panel.css?v=20261300">
 </head>
 <body>
 <header data-active="settings"></header>
@@ -30,7 +30,8 @@
 
   <div class="card devonly" id="ma">
     <h2><span>🔑</span>Mã của Mochi</h2>
-    <p class="note" style="margin:-4px 0 10px">Nhập một lần ở đây, các trang Giao diện, Tính năng và Trang chủ dùng chung mã này.</p>
+    <p class="note" style="margin:-4px 0 10px">Nhập một lần ở đây, các trang Giao diện, Tính năng và Trang chủ dùng chung mã này. Có nhiều Mochi? Nhập lần lượt từng mã: trang nhớ hết, đổi qua lại ở danh sách dưới hoặc chấm trạng thái trên đầu trang.</p>
+    <div class="mochis needkey" id="myMochis"></div>
     <div class="codebox">
       <input id="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN">
       <button class="primary" id="btnConnect">Kết nối</button>
@@ -93,10 +94,10 @@
 <footer></footer>
 <div class="toast" id="toast"></div>
 
-<script src="site.js?v=20261280"></script>
+<script src="site.js?v=20261300"></script>
 <script src="stats.js?v=20261290"></script>
-<script src="mochi-link.js?v=20261280"></script>
-<script src="mochi-panel.js?v=20261270"></script>
+<script src="mochi-link.js?v=20261300"></script>
+<script src="mochi-panel.js?v=20261300"></script>
 <script src="cards.js?v=20261260"></script>
 </body>
 </html>

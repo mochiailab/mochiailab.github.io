@@ -28,8 +28,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="theme.js?v=20261270"></script>
 <link rel="stylesheet" href="site.css?v=20261280">
-<link rel="stylesheet" href="glass.css?v=20261270">
-<link rel="stylesheet" href="home.css?v=20261270">
+<link rel="stylesheet" href="glass.css?v=20261300">
+<link rel="stylesheet" href="home.css?v=20261300">
 </head>
 <body>
 <header data-active="home"></header>
@@ -51,6 +51,24 @@
     </div>
     <div class="screen"><canvas id="live" aria-label="Màn hình Mochi trực tiếp"></canvas><span class="live-tag" id="liveTag">Mô phỏng</span></div>
   </section>
+
+  <!-- several Mochis remembered (mochi-link.js list): all of them, and commands to all at once (home.js) -->
+  <div class="label needkey" id="allLabel" hidden>Tất cả Mochi</div>
+  <div class="card needkey allcard" id="allCard" hidden>
+    <div class="mlist" id="allList"></div>
+    <div class="allsend">
+      <b>Gửi cho tất cả</b>
+      <div class="allq">
+        <button class="q" data-all="pet" data-t="Đã thả tim cho tất cả 💗"><span>💗</span>Thả tim</button>
+        <button class="q" data-all="feed" data-v="0" data-t="Cả nhà Mochi đang ăn bánh 😋"><span>🍡</span>Cho ăn</button>
+        <button class="q" data-all="clock_show" data-t="Tất cả hiện giờ ⏰"><span>⏰</span>Xem giờ</button>
+        <button class="q" data-all="sleep" data-t="Tất cả đi ngủ 😴"><span>😴</span>Ngủ</button>
+        <button class="q" data-all="wake" data-t="Đã đánh thức tất cả ☀️"><span>☀️</span>Đánh thức</button>
+        <button class="q" id="allUpd"><span>⬆️</span>Cập nhật</button>
+      </div>
+      <div class="alltext"><input id="allMsg" maxlength="120" placeholder="Nhắn một câu lên màn tất cả Mochi…" autocomplete="off"><button class="btn primary" id="allSend">Gửi</button></div>
+    </div>
+  </div>
 
   <div class="label needkey" id="who">Mochi của bạn</div>
   <div class="dash needkey" id="dashboard">
@@ -102,11 +120,11 @@
 </main>
 <div class="toast" id="toast"></div>
 <footer></footer>
-<script src="site.js?v=20261280"></script>
+<script src="site.js?v=20261300"></script>
 <script src="stats.js?v=20261290"></script>
-<script src="mochi-link.js?v=20261280"></script>
+<script src="mochi-link.js?v=20261300"></script>
 <script src="mochi-screen.js?v=20261260"></script>
 <script src="cards.js?v=20261260"></script>
-<script src="home.js?v=20261270"></script>
+<script src="home.js?v=20261300"></script>
 </body>
 </html>

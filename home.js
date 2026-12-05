@@ -103,8 +103,86 @@ if (window.MochiSite) window.MochiSite.addCommands([
 ]);
 
 const key = ML.savedCode();
-if (document.documentElement.dataset.key === '1' && ML.KEY_RE.test(key)) { connect(key); render(); }  // (data-key: a key AND developer mode)
+if (document.documentElement.dataset.key === '1' && ML.KEY_RE.test(key)) { connect(key); render(); allMochis(key); }  // (data-key: a key AND developer mode)
 else showcase();
+
+// ---------- several Mochis (mochi-link.js list): a tile each + commands to all at once ----------
+// The active Mochi uses the page's link; every other one gets its own sealed link (one socket
+// each, fine for a handful of Mochis). A tile tap makes that Mochi the active one.
+function allMochis(active) {
+  const list = ML.list();
+  if (list.length < 2) return;
+  $('allLabel').hidden = $('allCard').hidden = false;
+  const all = list.map((m) => ({ k: m.k, n: m.n, online: null, state: null, link: null }));
+  const draw = () => {
+    $('allList').innerHTML = all.map((m, i) => {
+      const p = m.state && m.state.pet;
+      const e = m.online === false ? '💤' : p && p.on === 1 ? (MOODS[p.m] || MOODS[0])[0] : '🙂';
+      const sub = m.online === true ? 'Trực tuyến' + (m.state && m.state.mfw ? ' · ' + m.state.mfw : '') : m.online === false ? 'Đang tắt' : 'Đang kết nối…';
+      const name = m.n.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      return `<button class="mtile${m.k === active ? ' on' : ''}${m.online === true ? ' online' : ''}" data-i="${i}"><span class="e">${e}</span>` +
+        `<div><b>${name}</b><small>${m.k === active ? 'Đang xem · ' : ''}${sub}</small></div><i></i></button>`;
+    }).join('');
+  };
+  for (const m of all) {
+    if (m.k === active) {  // share the page's link: read its messages through a second listener
+      m.link = link;
+      const orig = link.onMessage;
+      link.onMessage = (leaf, payload) => {
+        orig(leaf, payload);
+        if (leaf === 'status') m.online = payload === 'online';
+        else if (leaf === 'state') { try { m.state = JSON.parse(payload); } catch (e) {} }
+        draw();
+      };
+      continue;
+    }
+    m.link = new ML.Link(m.k, (leaf, payload) => {
+      if (leaf === 'status') m.online = payload === 'online';
+      else if (leaf === 'state') { try { m.state = JSON.parse(payload); } catch (e) {} }
+      else return;
+      draw();
+    }, (st) => {  // Mochi keeps "online" retained: none a few seconds after connecting = it is off
+      if (st === 'ready') setTimeout(() => { if (m.online === null) { m.online = false; draw(); } }, 6000);
+    });
+    m.link.open();
+  }
+  draw();
+  $('allList').addEventListener('click', (e) => {
+    const b = e.target.closest('.mtile'); if (!b) return;
+    const m = all[+b.dataset.i];
+    if (m.k !== active && ML.use(m.k)) location.reload();
+  });
+  // send to every Mochi that is online and ready; returns how many got it
+  const toAll = (leaf, text, only) => all.filter((m) => m.online === true && m.link && m.link.ready && (!only || only(m)))
+    .filter((m) => m.link.send(leaf, text)).length;
+  const report = (n, ok) => toast(n ? ok + ' (' + n + '/' + all.length + ' Mochi)' : 'Không có Mochi nào đang trực tuyến');
+  document.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => {
+    const cmd = { cmd: b.dataset.all };
+    if (b.dataset.v) cmd.v = +b.dataset.v;
+    report(toAll('cmd', JSON.stringify(cmd)), b.dataset.t);
+  }));
+  const sendText = () => {
+    const t = $('allMsg').value.trim().replace(/\s+/g, ' ');
+    if (!t) { $('allMsg').focus(); return; }
+    const n = toAll('text', JSON.stringify({ m: 'mochi', t, s: 15 }));
+    report(n, 'Đã gửi');
+    if (n) $('allMsg').value = '';
+  };
+  $('allSend').addEventListener('click', sendText);
+  $('allMsg').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendText(); });
+  // update only the Mochis older than the version the flasher serves for their board
+  $('allUpd').addEventListener('click', async () => {
+    const latest = {};
+    for (const hw of ['c3', 's3']) {
+      try { latest[hw] = (await (await fetch('manifest-' + hw + '.json', { cache: 'no-store' })).json()).version; } catch (e) {}
+    }
+    const older = (m) => { const v = latest[(m.state && m.state.hw) || 'c3']; return !!(v && m.state && m.state.updater && ML.cmpVersion(m.state.mfw, v) < 0); };  // (no updater: USB only)
+    const want = all.filter((m) => m.online === true && older(m));
+    if (!want.length) { toast('Các Mochi đang trực tuyến đều đã là bản mới nhất ✓'); return; }
+    if (!confirm('Cập nhật ' + want.map((m) => m.n).join(', ') + ' lên bản mới qua Wi-Fi? Mỗi Mochi mất khoảng 1 phút.')) return;
+    report(toAll('cmd', JSON.stringify({ cmd: 'update' }), older), 'Bắt đầu cập nhật');
+  });
+}
 
 // No key on this browser: the page is a showcase (the .intro parts, see theme.js). The mirror plays
 // a few scenes of what Mochi does, like the S3 page's preview.

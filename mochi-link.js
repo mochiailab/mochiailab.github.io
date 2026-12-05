@@ -191,6 +191,21 @@ class OldLink {
 const BROKER = 'wss://broker.emqx.io:8084/mqtt';
 const KEY = 'mochiKey';     // the same key on every page of the site
 const OLD_KEY = 'mochiCode';  // the old 6-letter code, kept until a new key is saved
+// Several Mochis: the remembered keys with a name each, localStorage mochiList = [{k, n}].
+// KEY (mochiKey) stays the ACTIVE Mochi, so every page keeps working with one key; switching
+// Mochi = writing another key there (use()) and reloading. Tab-only keys are not listed.
+const LIST = 'mochiList';
+function readList() {
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(LIST) || '[]'); } catch (e) {}
+  l = Array.isArray(l) ? l.filter((m) => m && KEY_RE.test(m.k)) : [];
+  // a key saved before the list existed joins it as the first Mochi
+  const cur = getItem(store(true), KEY);
+  if (KEY_RE.test(cur) && !l.some((m) => m.k === cur)) { l.unshift({ k: cur, n: 'Mochi ' + (l.length + 1) }); writeList(l); }
+  return l;
+}
+function writeList(l) { try { localStorage.setItem(LIST, JSON.stringify(l)); } catch (e) {} }
+function freeName(l) { let i = l.length + 1; while (l.some((m) => m.n === 'Mochi ' + i)) i++; return 'Mochi ' + i; }
 // "Ghi nhớ mã trên máy này" (checkbox #remember): on = localStorage, off = this tab only
 function store(remember) { try { return remember ? localStorage : sessionStorage; } catch (e) { return null; } }
 function getItem(st, k) { try { return st ? st.getItem(k) || '' : ''; } catch (e) { return ''; } }
@@ -199,24 +214,61 @@ const BODY_COLORS = [
   { name: 'Hồng phấn', hex: '#fac8d4' }, { name: 'Bạc hà', hex: '#baecd4' }, { name: 'Vàng kem', hex: '#fce6ac' },
   { name: 'Tím', hex: '#d6c6f6' }, { name: 'Trắng', hex: '#eeeeee' }, { name: 'Đen', hex: '#000000', dark: true },
 ];
+// "2026.11.24-7" -> compares as numbers part by part (an empty / old version is the oldest)
+function cmpVersion(a, b) {
+  const p = (v) => String(v || '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
 window.MochiLink = {
-  Link, OldLink, Mqtt, BROKER, KEY_RE, OLD_CODE_RE, normKey, prettyKey, BODY_COLORS,
+  Link, OldLink, Mqtt, BROKER, KEY_RE, OLD_CODE_RE, normKey, prettyKey, BODY_COLORS, cmpVersion,
   savedCode() { return getItem(store(false), KEY) || getItem(store(true), KEY) || getItem(store(true), OLD_KEY); },
   saveCode(code) {
     const box = document.getElementById('remember');
     const remember = !box || box.checked;
     try {
       if (OLD_CODE_RE.test(code)) { localStorage.setItem(OLD_KEY, code); return; }
-      if (remember) { localStorage.setItem(KEY, code); sessionStorage.removeItem(KEY); }
-      else { sessionStorage.setItem(KEY, code); localStorage.removeItem(KEY); }
+      if (remember) {
+        const l = readList();  // (before KEY changes: it adds a key saved before the list existed)
+        localStorage.setItem(KEY, code); sessionStorage.removeItem(KEY);
+        if (!l.some((m) => m.k === code)) { l.push({ k: code, n: freeName(l) }); writeList(l); }
+      } else { sessionStorage.setItem(KEY, code); localStorage.removeItem(KEY); }
       localStorage.removeItem(OLD_KEY);
     } catch (e) {}
     if (window.MochiSite && window.MochiSite.keyChanged) window.MochiSite.keyChanged();
   },
-  // "Quên mã trên máy này": the site goes back to the showcase (no key)
+  // "Quên mã trên máy này": this Mochi leaves the list; the next one (if any) becomes active,
+  // otherwise the site goes back to the showcase (no key)
   forgetCode() {
-    try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (e) {}
+    let cur = '';
+    try { cur = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ''; } catch (e) {}
+    const l = readList().filter((m) => m.k !== cur);
+    writeList(l);
+    try {
+      sessionStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY);
+      if (l.length) localStorage.setItem(KEY, l[0].k); else localStorage.removeItem(KEY);
+    } catch (e) {}
     if (window.MochiSite && window.MochiSite.keyChanged) window.MochiSite.keyChanged();
+  },
+  // ---- several Mochis (see LIST) ----
+  list: readList,
+  active() { return getItem(store(false), KEY) || getItem(store(true), KEY); },
+  nameOf(k) { const m = readList().find((x) => x.k === k); return m ? m.n : 'Mochi'; },
+  rename(k, n) {
+    const l = readList(), m = l.find((x) => x.k === k);
+    n = String(n || '').trim().slice(0, 24);
+    if (m && n) { m.n = n; writeList(l); }
+  },
+  // switch to another listed Mochi (the caller reloads the page)
+  use(k) {
+    if (!readList().some((m) => m.k === k)) return false;
+    try { localStorage.setItem(KEY, k); sessionStorage.removeItem(KEY); } catch (e) {}
+    return true;
+  },
+  remove(k) {
+    if (k === this.active()) { this.forgetCode(); return; }
+    writeList(readList().filter((m) => m.k !== k));
   },
   // the "remember" checkbox: ticked unless the key lives only in this tab; unticking forgets it
   rememberBox() {

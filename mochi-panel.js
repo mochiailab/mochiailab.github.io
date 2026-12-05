@@ -31,7 +31,7 @@ function refreshStatus() {
   const ready = !!(mq && mq.connected);
   if (window.MochiSite) window.MochiSite.status(ready ? online : null, state && state.pet && state.pet.on === 1 ? PILL_MOODS[state.pet.m] : '');
   if (window.MochiTheme && state) window.MochiTheme.body(state.color);
-  $('btnConnect').textContent = ready ? 'Đổi mã' : 'Kết nối';
+  $('btnConnect').textContent = ready ? 'Thêm Mochi' : 'Kết nối';
   $('controls').disabled = !(ready && online && gotState);
   if (!ready) return;
   if (online === false) setStatus('off', 'Mochi đang tắt hoặc mất mạng', 'Bật Mochi rồi thử lại');
@@ -186,7 +186,7 @@ function connect(key) {
   if (!KEY_RE.test(c)) { toast('Mã gồm 12 chữ/số, xem trong menu của Mochi (mục Code web)'); $('code').focus(); return; }
   if (mq) mq.close();
   code = c; online = null; state = null; gotState = false;
-  if (KEY_BOX) window.MochiLink.saveCode(code);
+  if (KEY_BOX) { window.MochiLink.saveCode(code); renderMochis(); }
   setStatus('busy', 'Đang kết nối…', 'Tới máy chủ nhắn tin');
   mq = new Link(code, (leaf, payload) => {
     if (leaf === 'status') online = payload === 'online';
@@ -358,13 +358,7 @@ function loadLatest(hw) {
     .then((m) => { if (latestHw === hw) { latest = m.version; renderUpdate(); } }).catch(() => {});
 }
 loadLatest('c3');
-// "2026.11.24-7" -> compares as numbers part by part (an empty / old version is the oldest)
-function cmpVersion(a, b) {
-  const p = (v) => String(v || '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
-  const x = p(a), y = p(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
-  return 0;
-}
+const cmpVersion = window.MochiLink.cmpVersion;
 function renderUpdate() {
   if (!state) return;
   loadLatest(boardOf(state));
@@ -464,6 +458,49 @@ async function findCity() {
 $('wxFind').addEventListener('click', findCity);
 $('wxCity').addEventListener('keydown', (e) => { if (e.key === 'Enter') findCity(); });
 
+// ---------- "Mochi của tôi": every remembered key (mochi-link.js list), Cài đặt only ----------
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderMochis() {
+  const box = document.getElementById('myMochis');
+  if (!box) return;
+  const ML = window.MochiLink, list = ML.list(), cur = ML.active();
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map((m) => {
+    const on = m.k === cur;
+    return `<div class="mochi${on ? ' on' : ''}" data-k="${m.k}"><i></i>` +
+      `<input value="${esc(m.n)}" maxlength="24" aria-label="Tên Mochi" spellcheck="false">` +
+      `<small>${prettyKey(m.k).slice(0, 4)}-…</small>` +
+      (on ? '<span class="tag">Đang dùng</span>' : '<button type="button" data-use>Dùng</button>') +
+      '<button type="button" class="del" data-del aria-label="Xoá khỏi danh sách">✕</button></div>';
+  }).join('');
+}
+const mochisBox = document.getElementById('myMochis');
+if (mochisBox) {
+  mochisBox.addEventListener('change', (e) => {
+    const row = e.target.closest('.mochi');
+    if (row && e.target.matches('input')) { window.MochiLink.rename(row.dataset.k, e.target.value); toast('Đã đổi tên ✓'); renderMochis(); }
+  });
+  mochisBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+  mochisBox.addEventListener('click', (e) => {
+    const row = e.target.closest('.mochi');
+    if (!row) return;
+    const k = row.dataset.k;
+    if (e.target.closest('[data-use]')) { window.MochiLink.use(k); $('code').value = prettyKey(k); connect(k); renderMochis(); toast('Đang điều khiển ' + window.MochiLink.nameOf(k)); }
+    else if (e.target.closest('[data-del]')) {
+      const n = window.MochiLink.nameOf(k);
+      if (!confirm('Xoá "' + n + '" khỏi danh sách trên máy này? Muốn thêm lại thì nhập mã hoặc quét QR trên Mochi.')) return;
+      const wasActive = k === window.MochiLink.active();
+      window.MochiLink.remove(k);
+      if (wasActive) {
+        const next = window.MochiLink.active();
+        if (next) { $('code').value = prettyKey(next); connect(next); }
+        else { location.reload(); return; }
+      }
+      renderMochis(); toast('Đã xoá ' + n);
+    }
+  });
+}
+
 $('btnConnect').addEventListener('click', () => connect());
 // "Quên mã trên máy này" (Cài đặt): drop the link and the saved key; the site becomes the showcase
 $('forget').addEventListener('click', () => {
@@ -471,6 +508,9 @@ $('forget').addEventListener('click', () => {
   if (mq) mq.close();
   mq = null; code = ''; online = null; state = null; gotState = false;
   window.MochiLink.forgetCode();
+  const next = window.MochiLink.active();  // another remembered Mochi takes over
+  if (KEY_RE.test(next)) { $('code').value = prettyKey(next); connect(next); toast('Đã quên mã, chuyển sang ' + window.MochiLink.nameOf(next)); return; }
+  renderMochis();
   $('code').value = '';
   $('btnConnect').textContent = 'Kết nối';
   $('controls').disabled = true;

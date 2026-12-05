@@ -85,6 +85,14 @@ header { border-width: 0 0 1px; border-radius: 0; }
 /* ---------- theme picker ---------- */
 .theme-pop { position: fixed; top: 72px; right: 16px; z-index: 60; width: 300px; padding: 16px; border-radius: 22px; display: none; color: var(--text); }
 .theme-pop.open { display: block; animation: popIn .2s ease-out; }
+/* the Mochi switcher (site.js), opened from the status pill */
+.mochi-pop { width: 260px; padding: 12px; }
+.mochi-pop .mrow { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 12px; margin: 0 0 6px; border-radius: 13px; font: inherit;
+  font-weight: 700; font-size: 14.5px; text-align: left; color: var(--text); border: 1px solid var(--line); background: var(--surface-solid); text-decoration: none; cursor: pointer; }
+.mochi-pop .mrow i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.mochi-pop .mrow.on { border-color: var(--accent); } .mochi-pop .mrow.on i { background: var(--accent); }
+.mochi-pop .mrow small { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 12px; }
+.mochi-pop .mrow.add { justify-content: center; color: var(--a-ink); margin: 4px 0 0; }
 @keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .theme-pop h4 { margin: 0 0 10px; font-size: 14px; }
 .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 13px; background: var(--a-soft); margin-bottom: 14px; }

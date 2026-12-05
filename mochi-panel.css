@@ -59,6 +59,19 @@ button.primary { color: var(--accent-text); background: linear-gradient(90deg, v
 button.danger { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--surface-solid)); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
 button.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 
+/* "Mochi của tôi" (Cài đặt): one row per remembered Mochi */
+.mochis { display: grid; gap: 8px; margin: 0 0 12px; }
+.mochis:empty { display: none; }
+.mochi { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-solid); }
+.mochi.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.mochi i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.mochi.on i { background: var(--accent); }
+.mochi input { flex: 1; min-width: 0; font: inherit; font-weight: 700; border: 1px solid transparent; background: transparent; color: var(--text); padding: 6px 8px; border-radius: 10px; }
+.mochi input:hover, .mochi input:focus { border-color: var(--line); outline: none; background: var(--bg); }
+.mochi small { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+.mochi .tag { font-size: 12px; font-weight: 700; color: var(--a-ink); background: var(--a-soft); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+.mochi button { padding: 6px 12px; font-size: 13px; }
+.mochi .del { padding: 6px 9px; }
 .codebox { display: flex; gap: 10px; align-items: center; }
 .codebox input { flex: 1; min-width: 0; font: inherit; font-weight: 800; font-size: 20px; letter-spacing: 2px; text-transform: uppercase;
   color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
