@@ -17,7 +17,7 @@
 <script src="theme.js?v=20261270"></script>
 <link rel="stylesheet" href="site.css?v=20261280">
 <link rel="stylesheet" href="glass.css?v=20261300">
-<link rel="stylesheet" href="mochi-panel.css?v=20261300">
+<link rel="stylesheet" href="mochi-panel.css?v=20261301">
 </head>
 <body>
 <header data-active="settings"></header>
@@ -53,6 +53,17 @@
     <h2><span>🔊</span>Âm thanh</h2>
     <div class="row"><span class="lbl grow">Âm lượng</span><span class="big" id="volVal">–</span></div>
     <input type="range" id="volume" min="0" max="100" step="5" value="60" aria-label="Âm lượng">
+  </div>
+
+  <div class="card">
+    <h2><span>📶</span>Wi-Fi của Mochi</h2>
+    <div class="mochis" id="wifiList"></div>
+    <p class="note" style="margin:0 0 10px">Mochi nhớ tối đa 10 mạng và tự vào mạng nào đang có sóng. Trước khi mang Mochi đi, thêm sẵn mạng ở nơi đến (hoặc điểm phát Wi-Fi của điện thoại) là tới đó Mochi tự vào, không phải cài lại. Mật khẩu được mã hoá khi gửi và không hiện lại ở đây.</p>
+    <div class="wifiadd">
+      <input id="wfName" maxlength="32" placeholder="Tên Wi-Fi" autocomplete="off" spellcheck="false" aria-label="Tên Wi-Fi">
+      <input id="wfPass" type="password" maxlength="64" placeholder="Mật khẩu" autocomplete="new-password" aria-label="Mật khẩu Wi-Fi">
+      <button class="primary" id="wfAdd">＋ Thêm</button>
+    </div>
   </div>
 
   <div class="card">
@@ -97,7 +108,7 @@
 <script src="site.js?v=20261300"></script>
 <script src="stats.js?v=20261290"></script>
 <script src="mochi-link.js?v=20261300"></script>
-<script src="mochi-panel.js?v=20261300"></script>
+<script src="mochi-panel.js?v=20261301"></script>
 <script src="cards.js?v=20261260"></script>
 </body>
 </html>

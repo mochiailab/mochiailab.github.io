@@ -191,7 +191,7 @@ function connect(key) {
   mq = new Link(code, (leaf, payload) => {
     if (leaf === 'status') online = payload === 'online';
     else if (leaf === 'state') {
-      try { state = JSON.parse(payload); gotState = true; render(); renderPomo(); } catch (e) {}
+      try { state = JSON.parse(payload); gotState = true; render(); renderPomo(); renderWifi(); } catch (e) {}
     } else if (leaf === 'alarms') {
       try { alarms = JSON.parse(payload) || []; renderAlarms(); } catch (e) {}
     }
@@ -341,6 +341,37 @@ $('callLevel').addEventListener('click', (e) => {
   lastCall = +b.dataset.v;
   if (send('call', { v: lastCall })) toast('Độ nhạy khi gọi: ' + b.textContent);
 });
+// ---------- saved Wi-Fi networks (state.wf = names, state.wn = the one in use; firmware 2026.12.06-16+) ----------
+function renderWifi() {
+  const box = document.getElementById('wifiList');
+  if (!box || !state) return;
+  const old = !Array.isArray(state.wf);
+  $('wfAdd').disabled = old; $('wfName').disabled = old; $('wfPass').disabled = old;
+  if (old) { box.innerHTML = '<p class="note" style="margin:0">Cập nhật Mochi lên bản mới (ở mục Hệ thống) để xem và thêm Wi-Fi từ trang này.</p>'; return; }
+  if (!state.wf.length) { box.innerHTML = ''; return; }
+  box.innerHTML = state.wf.map((n) => {
+    const on = n === state.wn;
+    return `<div class="mochi${on ? ' on' : ''}" data-s="${esc(n)}"><i></i><b class="nm">${esc(n)}</b>` +
+      (on ? '<span class="tag">Đang dùng</span>' : '<button type="button" class="del" data-del aria-label="Quên mạng này">✕</button>') + '</div>';
+  }).join('');
+}
+$('wifiList').addEventListener('click', (e) => {
+  const row = e.target.closest('.mochi');
+  if (!row || !e.target.closest('[data-del]')) return;
+  const n = row.dataset.s;
+  if (!confirm('Mochi sẽ quên Wi-Fi "' + n + '". Muốn dùng lại thì thêm lại kèm mật khẩu. Tiếp tục?')) return;
+  if (send('wifi_del', { s: n })) toast('Mochi đã quên "' + n + '"');
+});
+$('wfAdd').addEventListener('click', () => {
+  const s = $('wfName').value.trim(), p = $('wfPass').value;
+  if (!s) { toast('Nhập tên Wi-Fi'); $('wfName').focus(); return; }
+  if (new TextEncoder().encode(s).length > 32) { toast('Tên Wi-Fi dài quá (tối đa 32 byte)'); return; }
+  if (p && (p.length < 8 || p.length > 64)) { toast('Mật khẩu Wi-Fi dài 8-64 ký tự (để trống nếu mạng không có mật khẩu)'); return; }
+  if (state && state.wf && state.wf.length >= 10 && !state.wf.includes(s)
+    && !confirm('Mochi đã nhớ đủ 10 mạng: thêm mạng này thì mạng cũ nhất bị quên. Tiếp tục?')) return;
+  if (send('wifi_add', { s, p })) { toast('Đã gửi Wi-Fi "' + s + '" cho Mochi ✓'); $('wfName').value = ''; $('wfPass').value = ''; }
+});
+$('wfPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('wfAdd').click(); });
 $('wifi').addEventListener('click', () => {
   if (!confirm('Mochi sẽ ngắt Wi-Fi nhà và phát Wi-Fi "N-Mochi_AI_Lab-xxxx" để bạn chọn mạng khác. Trong lúc đó trang này không điều khiển được Mochi. Tiếp tục?')) return;
   if (send('wifi')) toast('Mochi đang vào chế độ cài Wi-Fi');

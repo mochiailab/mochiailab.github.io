@@ -72,6 +72,10 @@ button.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb
 .mochi .tag { font-size: 12px; font-weight: 700; color: var(--a-ink); background: var(--a-soft); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
 .mochi button { padding: 6px 12px; font-size: 13px; }
 .mochi .del { padding: 6px 9px; }
+.mochi b.nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 8px; }
+.wifiadd { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.wifiadd input { min-width: 0; font: inherit; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+@media (max-width: 480px) { .wifiadd { grid-template-columns: 1fr; } }
 .codebox { display: flex; gap: 10px; align-items: center; }
 .codebox input { flex: 1; min-width: 0; font: inherit; font-weight: 800; font-size: 20px; letter-spacing: 2px; text-transform: uppercase;
   color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
