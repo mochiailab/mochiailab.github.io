@@ -115,7 +115,7 @@ function send(text, secs) {
   if (!ready()) return;
   const msg = buildMessage(text, secs);
   if (bytesOf(text) > MAX_BYTES || bytesOf(msg) > MAX_MSG) { toast('Câu dài quá, bớt chữ đi nhé'); return; }
-  link().send('text', msg);
+  window.MochiPanel.send('text', msg);  // to every Mochi when "Điều khiển tất cả" is on
   if (waitingAck) clearTimeout(waitingAck.timer);
   waitingAck = { clear: !text, timer: setTimeout(() => {
     waitingAck = null;
@@ -127,7 +127,7 @@ function send(text, secs) {
 $('btnSend').addEventListener('click', () => send($('msg').value.trim().replace(/\s+/g, ' '), +$('secs').value));
 $('btnClear').addEventListener('click', () => {  // stops both styles (firmware: text_off)
   if (!ready()) return;
-  link().send('cmd', JSON.stringify({ cmd: 'text_off' }));
+  window.MochiPanel.send('cmd', JSON.stringify({ cmd: 'text_off' }));
   if (waitingAck) clearTimeout(waitingAck.timer);
   waitingAck = { clear: true, timer: setTimeout(() => { waitingAck = null; toast('Chưa thấy Mochi trả lời. Mochi có đang bật không?'); }, 6000) };
 });

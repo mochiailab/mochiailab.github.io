@@ -17,7 +17,8 @@ let mq = null, code = '', online = null, state = null, gotState = false;
 const KEY_BOX = !!document.getElementById('code');
 const listeners = [];  // (leaf, payload): every message, plus ('link', status) on connection changes
 function emit(leaf, payload) { for (const f of listeners) { try { f(leaf, payload); } catch (e) { console.error(e); } } }
-window.MochiPanel = { on: (f) => listeners.push(f), link: () => mq };
+window.MochiPanel = { on: (f) => listeners.push(f), link: () => mq,
+  send: (leaf, payload) => sendLeaf(leaf, payload, allOn()), all: () => allOn() };
 
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -132,9 +133,30 @@ $('petOn').addEventListener('change', () => { if (send('pet_on', { v: $('petOn')
 $('petSnd').addEventListener('change', () => { if (send('pet_snd', { v: $('petSnd').checked ? 1 : 0 })) toast($('petSnd').checked ? 'Mochi sẽ kêu khi đói / buồn' : 'Mochi sẽ không kêu nữa'); });
 $('tsnd').addEventListener('change', () => { if (send('tsnd', { v: $('tsnd').checked ? 1 : 0 })) toast($('tsnd').checked ? 'Đã bật tiếng khi chạm' : 'Đã tắt tiếng khi chạm'); });
 
+// "Điều khiển tất cả" (Cài đặt, saved in localStorage mochiAll): every command and text sent from
+// Giao diện / Tính năng / Cài đặt also goes to the other remembered Mochis, each over its own sealed link.
+// The page still shows the active Mochi's state. Commands that only make sense for one Mochi stay with it.
+const ALL_KEY = 'mochiAll';
+const NOT_ALL = new Set(['wifi', 'update', 'reboot', 'scene', 'alarms', 'wifi_del', 'alarm_del', 'alarm_set']);
+const allOn = () => localStorage.getItem(ALL_KEY) === '1' && window.MochiLink.list().length > 1;
+let others = [];  // [{k, l}]
+function openOthers() {
+  others.forEach((o) => o.l.close()); others = [];
+  if (!allOn() || !mq) return;
+  const { Link: L } = window.MochiLink;
+  for (const m of window.MochiLink.list()) {
+    if (m.k === code) continue;
+    const l = new L(m.k, () => {}, () => {});
+    l.open(); others.push({ k: m.k, l });
+  }
+}
+function sendLeaf(leaf, payload, all) {  // true when at least one Mochi got it (each link is ready once its Mochi is online)
+  let ok = !!(mq && mq.ready && mq.send(leaf, payload));
+  if (all) others.forEach((o) => { if (o.l.ready && o.l.send(leaf, payload)) ok = true; });
+  return ok;
+}
 function send(cmd, extra) {
-  if (!mq || !mq.ready) return false;
-  return mq.send('cmd', JSON.stringify(Object.assign({ cmd }, extra || {})));
+  return sendLeaf('cmd', JSON.stringify(Object.assign({ cmd }, extra || {})), allOn() && !NOT_ALL.has(cmd));
 }
 const DONE = { weather_refresh: 'Mochi đang lấy thời tiết…', text_off: 'Đã tắt chạy chữ', pet: 'Mochi được thả tim 💗', clock_show: 'Mochi đang hiện giờ', sleep: 'Mochi sẽ đi ngủ', wake: 'Đã đánh thức Mochi' };
 
@@ -207,6 +229,7 @@ function connect(key) {
     emit('link', st);
   });
   mq.open();
+  openOthers();
 }
 
 
@@ -495,42 +518,80 @@ function renderMochis() {
   const box = document.getElementById('myMochis');
   if (!box) return;
   const ML = window.MochiLink, list = ML.list(), cur = ML.active();
+  const allRow = document.getElementById('allCtlRow');
+  if (allRow) { allRow.hidden = list.length < 2; $('allCtl').checked = allOn(); }
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = list.map((m) => {
     const on = m.k === cur;
-    return `<div class="mochi${on ? ' on' : ''}" data-k="${m.k}"><i></i>` +
-      `<input value="${esc(m.n)}" maxlength="24" aria-label="Tên Mochi" spellcheck="false">` +
-      `<small>${prettyKey(m.k).slice(0, 4)}-…</small>` +
-      (on ? '<span class="tag">Đang dùng</span>' : '<button type="button" data-use>Dùng</button>') +
+    return `<div class="mochi${on ? ' on' : ''}" data-k="${m.k}" role="button" tabindex="0"><i></i>` +
+      `<b class="nm">${esc(m.n)}</b><small>${prettyKey(m.k).slice(0, 4)}-…</small>` +
+      (on ? '<span class="tag">Đang dùng</span>' : '') +
       '<button type="button" class="del" data-del aria-label="Xoá khỏi danh sách">✕</button></div>';
-  }).join('');
+  }).join('') + (list.length > 1 ? '<p class="note mhint">Chạm để chọn Mochi điều khiển · giữ để đổi tên</p>' : '');
+}
+function useMochi(k) {
+  if (k === window.MochiLink.active()) return;
+  window.MochiLink.use(k); $('code').value = prettyKey(k); connect(k); renderMochis();
+  toast('Đang điều khiển ' + window.MochiLink.nameOf(k));
+}
+function renameMochi(row) {
+  const nm = row.querySelector('.nm');
+  if (!nm) return;
+  const inp = document.createElement('input');
+  inp.value = window.MochiLink.nameOf(row.dataset.k); inp.maxLength = 24; inp.spellcheck = false;
+  inp.setAttribute('aria-label', 'Tên Mochi');
+  nm.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const save = (keep) => {
+    if (done) return; done = true;
+    if (keep && inp.value.trim()) { window.MochiLink.rename(row.dataset.k, inp.value); toast('Đã đổi tên ✓'); }
+    renderMochis();
+  };
+  inp.addEventListener('blur', () => save(true));
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(true); else if (e.key === 'Escape') save(false); });
 }
 const mochisBox = document.getElementById('myMochis');
 if (mochisBox) {
-  mochisBox.addEventListener('change', (e) => {
+  let pressT = 0, pressed = false;  // long press (0.55 s) = rename, a plain tap = use
+  mochisBox.addEventListener('pointerdown', (e) => {
     const row = e.target.closest('.mochi');
-    if (row && e.target.matches('input')) { window.MochiLink.rename(row.dataset.k, e.target.value); toast('Đã đổi tên ✓'); renderMochis(); }
+    if (!row || e.target.closest('[data-del], input')) return;
+    pressed = false;
+    pressT = setTimeout(() => { pressed = true; if (navigator.vibrate) navigator.vibrate(15); renameMochi(row); }, 550);
   });
-  mochisBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+  const cancel = () => clearTimeout(pressT);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => mochisBox.addEventListener(t, cancel));
+  mochisBox.addEventListener('pointermove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) cancel(); });
+  mochisBox.addEventListener('contextmenu', (e) => { if (e.target.closest('.mochi')) e.preventDefault(); });
+  mochisBox.addEventListener('keydown', (e) => {
+    const row = e.target.closest('.mochi');
+    if (!row || e.target.matches('input')) return;
+    if (e.key === 'Enter') useMochi(row.dataset.k);
+    else if (e.key === 'F2') renameMochi(row);
+  });
   mochisBox.addEventListener('click', (e) => {
     const row = e.target.closest('.mochi');
-    if (!row) return;
+    if (!row || e.target.matches('input')) return;
+    if (pressed) { pressed = false; return; }
     const k = row.dataset.k;
-    if (e.target.closest('[data-use]')) { window.MochiLink.use(k); $('code').value = prettyKey(k); connect(k); renderMochis(); toast('Đang điều khiển ' + window.MochiLink.nameOf(k)); }
-    else if (e.target.closest('[data-del]')) {
-      const n = window.MochiLink.nameOf(k);
-      if (!confirm('Xoá "' + n + '" khỏi danh sách trên máy này? Muốn thêm lại thì nhập mã hoặc quét QR trên Mochi.')) return;
-      const wasActive = k === window.MochiLink.active();
-      window.MochiLink.remove(k);
-      if (wasActive) {
-        const next = window.MochiLink.active();
-        if (next) { $('code').value = prettyKey(next); connect(next); }
-        else { location.reload(); return; }
-      }
-      renderMochis(); toast('Đã xoá ' + n);
+    if (!e.target.closest('[data-del]')) { useMochi(k); return; }
+    const n = window.MochiLink.nameOf(k);
+    if (!confirm('Xoá "' + n + '" khỏi danh sách trên máy này? Muốn thêm lại thì nhập mã hoặc quét QR trên Mochi.')) return;
+    const wasActive = k === window.MochiLink.active();
+    window.MochiLink.remove(k);
+    if (wasActive) {
+      const next = window.MochiLink.active();
+      if (next) { $('code').value = prettyKey(next); connect(next); }
+      else { location.reload(); return; }
     }
+    renderMochis(); openOthers(); toast('Đã xoá ' + n);
   });
 }
+$('allCtl').addEventListener('change', () => {
+  localStorage.setItem(ALL_KEY, $('allCtl').checked ? '1' : '0');
+  openOthers();
+  toast($('allCtl').checked ? 'Lệnh từ các trang sẽ gửi cho tất cả Mochi' : 'Chỉ điều khiển Mochi đang chọn');
+});
 
 $('btnConnect').addEventListener('click', () => connect());
 // "Quên mã trên máy này" (Cài đặt): drop the link and the saved key; the site becomes the showcase
