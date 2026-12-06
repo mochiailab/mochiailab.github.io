@@ -15,11 +15,13 @@ body { background: linear-gradient(180deg, var(--bg), var(--bg2)) fixed; padding
 a { color: var(--a-ink); }
 
 /* colourful, slowly drifting blobs behind everything, so the glass has something to bend */
-.blobs { position: fixed; inset: -10%; z-index: -1; pointer-events: none; filter: blur(42px) saturate(1.2); }
-.blobs i { position: absolute; border-radius: 50%; opacity: .5; animation: blobDrift 24s ease-in-out infinite alternate; }
-.blobs i:nth-child(1) { width: 46vmax; height: 46vmax; left: -8%; top: -6%; background: var(--accent); }
-.blobs i:nth-child(2) { width: 40vmax; height: 40vmax; right: -10%; top: 18%; background: var(--accent2); animation-duration: 30s; }
-.blobs i:nth-child(3) { width: 34vmax; height: 34vmax; left: 20%; bottom: -12%; background: color-mix(in srgb, var(--accent) 50%, #ffd36e); animation-duration: 34s; }
+/* (soft radial gradients instead of filter: blur(): the blur was redone on every frame of the drift) */
+.blobs { position: fixed; inset: -10%; z-index: -1; pointer-events: none; }
+.blobs i { position: absolute; border-radius: 50%; opacity: .55; animation: blobDrift 24s ease-in-out infinite alternate; will-change: transform;
+  background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 40%, transparent) 55%, transparent); }
+.blobs i:nth-child(1) { width: 56vmax; height: 56vmax; left: -14%; top: -12%; --c: var(--accent); }
+.blobs i:nth-child(2) { width: 50vmax; height: 50vmax; right: -16%; top: 12%; --c: var(--accent2); animation-duration: 30s; }
+.blobs i:nth-child(3) { width: 44vmax; height: 44vmax; left: 14%; bottom: -18%; --c: color-mix(in srgb, var(--accent) 50%, #ffd36e); animation-duration: 34s; }
 :root[data-theme="dark"] .blobs i { opacity: .34; }
 @keyframes blobDrift { to { transform: translate(6vmax, 4vmax) scale(1.12); } }
 
@@ -54,12 +56,30 @@ a { color: var(--a-ink); }
 .card > * { position: relative; z-index: 1; }
 /* real refraction where the browser can (Chrome / Edge / Android): the backdrop bent by a lens */
 @supports (backdrop-filter: url(#lens)) {
-  :root[data-glass="on"] :is(header, .dock) { backdrop-filter: url(#lens) blur(14px) saturate(1.9) brightness(1.05); }
+  @media (hover: hover) and (min-width: 761px) {
+    :root[data-glass="on"] :is(header, .dock) { backdrop-filter: url(#lens) blur(14px) saturate(1.9) brightness(1.05); }
+  }
 }
 /* glass off (or the phone asks for less transparency): solid, lighter for old phones */
 :root[data-glass="off"] .blobs { display: none; }
 :root[data-glass="off"] :is(header, .card, .panel, .dock, .theme-pop, .cmd, .gpill, .gbtn) { background: var(--surface-solid); }
 @media (prefers-reduced-motion: reduce) { .blobs i { animation: none; } }
+/* phones / tablets (touch): the backdrop stands still and only the bars that float over the page (top bar, dock,
+   pop-ups) blur what is under them; cards get a denser frosted fill instead of a live blur. Each blurred card had
+   to be re-rendered on every scroll frame, which made scrolling stutter on phones. */
+@media (hover: none), (max-width: 760px) {
+  body { background-attachment: scroll; }
+  .blobs i { animation: none; will-change: auto; }
+  :root[data-glass="on"] :is(.card, .panel, .update, .gpill, .gbtn, .variants a, .bgs button, .chips button) {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    --g-fill: color-mix(in srgb, #fff 52%, transparent);
+  }
+  :root[data-glass="on"][data-theme="dark"] :is(.card, .panel, .update, .gpill, .gbtn, .variants a, .bgs button, .chips button) {
+    --g-fill: color-mix(in srgb, #1a1530 78%, transparent);
+  }
+  :root[data-glass="on"] .card::after { display: none; }
+  :root[data-glass="on"] :is(header, .dock) { -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+}
 
 /* ---------- top bar ---------- */
 header { border-width: 0 0 1px; border-radius: 0; }

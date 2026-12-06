@@ -168,7 +168,15 @@ class MochiScreen {
     this.look = [0, 0]; this.lookT = [0, 0]; this.nextLook = 0; this.nextBlink = 0;
     this.glow = 0; this.posterT0 = 0; this.subT0 = 0;
     if (opts.still) return;
-    const loop = (t) => { this.draw(t / 1000); this.raf = requestAnimationFrame(loop); };
+    // drawn only while it is on screen and the tab is visible (it ran at 60 fps under the rest of the page)
+    this.onScreen = true;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; }).observe(canvas);
+    }
+    const loop = (t) => {
+      if (this.onScreen && !document.hidden) this.draw(t / 1000);
+      this.raf = requestAnimationFrame(loop);
+    };
     this.raf = requestAnimationFrame(loop);
   }
   setScene(sc) {

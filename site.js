@@ -45,8 +45,14 @@
     '<feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="3" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="nb"/>' +
     '<feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter></svg>');
   document.body.prepend(blobs, lens);
+  // card glare follows the mouse (not a finger: it restyled the whole page on every move of a scroll), once per frame
+  let gx = -1, gxQueued = false;
   document.addEventListener('pointermove', (e) => {
-    document.documentElement.style.setProperty('--gx', Math.round(e.clientX / innerWidth * 100) + '%');
+    if (e.pointerType !== 'mouse') return;
+    gx = Math.round(e.clientX / innerWidth * 20) * 5;
+    if (gxQueued) return;
+    gxQueued = true;
+    requestAnimationFrame(() => { gxQueued = false; document.documentElement.style.setProperty('--gx', gx + '%'); });
   }, { passive: true });
 
   // ---------- top bar ----------
