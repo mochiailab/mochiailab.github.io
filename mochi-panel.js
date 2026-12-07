@@ -113,6 +113,7 @@ const MOODS = [['🙂', 'Mochi đang ổn'], ['🥺', 'Mochi đang đói'], ['�
 function renderPet() {
   const p = state.pet;
   $('tsnd').checked = state.tsnd !== 0;
+  $('aend').checked = state.aend === 1;
   if (!p) { $('petMood').textContent = 'Cần cập nhật firmware mới'; $('petCard').classList.add('off'); return; }
   $('petOn').checked = p.on === 1; $('petSnd').checked = p.snd === 1;
   $('petCard').classList.toggle('off', p.on !== 1);
@@ -132,6 +133,7 @@ $('foods').addEventListener('click', (e) => {
 $('petOn').addEventListener('change', () => { if (send('pet_on', { v: $('petOn').checked ? 1 : 0 })) toast($('petOn').checked ? 'Đã bật nuôi Mochi' : 'Đã tắt nuôi Mochi'); });
 $('petSnd').addEventListener('change', () => { if (send('pet_snd', { v: $('petSnd').checked ? 1 : 0 })) toast($('petSnd').checked ? 'Mochi sẽ kêu khi đói / buồn' : 'Mochi sẽ không kêu nữa'); });
 $('tsnd').addEventListener('change', () => { if (send('tsnd', { v: $('tsnd').checked ? 1 : 0 })) toast($('tsnd').checked ? 'Đã bật tiếng khi chạm' : 'Đã tắt tiếng khi chạm'); });
+$('aend').addEventListener('change', () => { if (send('aend', { v: $('aend').checked ? 1 : 0 })) toast($('aend').checked ? 'Đã bật tự ngắt trò chuyện' : 'Đã tắt tự ngắt trò chuyện'); });
 
 // "Điều khiển tất cả" (Cài đặt, saved in localStorage mochiAll): every command and text sent from
 // Giao diện / Tính năng / Cài đặt also goes to the other remembered Mochis, each over its own sealed link.
