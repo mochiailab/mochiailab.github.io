@@ -1,6 +1,6 @@
 {
   "name": "Mochi AI (ESP32-C3 SuperMini)",
-  "version": "2026.12.06-16",
+  "version": "2026.12.08-17",
   "new_install_prompt_erase": false,
   "builds": [
     {
