@@ -68,6 +68,15 @@
     </div>
   </div>
 
+  <div class="card" id="btCard" hidden>
+    <h2><span>🔵</span>Cầu Bluetooth · mạch ESP32 dev</h2>
+    <div class="row" style="margin:0 0 12px"><span class="lbl grow">Bluetooth<br><span class="muted" style="font-weight:400" id="btSub">–</span></span><label class="switch"><input type="checkbox" id="btOn" aria-label="Bật Bluetooth của cầu"><span></span></label></div>
+    <div class="mochis" id="btDev"></div>
+    <div class="row" style="margin:0 0 8px"><span class="lbl grow">Thiết bị khác <span id="btBusy" class="muted" style="font-weight:400"></span></span><button id="btScan">🔍 Dò thiết bị</button></div>
+    <div class="mochis" id="btList"></div>
+    <p class="note" style="margin:0">Mochi gửi tiếng sang mạch ESP32 dev qua Wi-Fi, mạch phát ra loa Bluetooth (A2DP). Mỗi lần chỉ nối một loa; chọn loa trong danh sách để nối.</p>
+  </div>
+
   <div class="card">
     <h2><span>⚙️</span>Hệ thống</h2>
     <div class="update" id="upd">
@@ -110,7 +119,7 @@
 <script src="site.js?v=20261303"></script>
 <script src="stats.js?v=20261290"></script>
 <script src="mochi-link.js?v=20261300"></script>
-<script src="mochi-panel.js?v=20261310"></script>
+<script src="mochi-panel.js?v=20261311"></script>
 <script src="cards.js?v=20261260"></script>
 </body>
 </html>

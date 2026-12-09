@@ -215,7 +215,7 @@ function connect(key) {
   mq = new Link(code, (leaf, payload) => {
     if (leaf === 'status') online = payload === 'online';
     else if (leaf === 'state') {
-      try { state = JSON.parse(payload); gotState = true; render(); renderPomo(); renderWifi(); } catch (e) {}
+      try { state = JSON.parse(payload); gotState = true; syncName(); render(); renderPomo(); renderWifi(); renderBt(); } catch (e) {}
     } else if (leaf === 'alarms') {
       try { alarms = JSON.parse(payload) || []; renderAlarms(); } catch (e) {}
     }
@@ -401,6 +401,48 @@ $('wifi').addEventListener('click', () => {
   if (!confirm('Mochi sẽ ngắt Wi-Fi nhà và phát Wi-Fi "N-Mochi_AI_Lab-xxxx" để bạn chọn mạng khác. Trong lúc đó trang này không điều khiển được Mochi. Tiếp tục?')) return;
   if (send('wifi')) toast('Mochi đang vào chế độ cài Wi-Fi');
 });
+// ---------- the name given to this Mochi, kept on the board (state.nm) ----------
+function syncName() {
+  const nm = state && typeof state.nm === 'string' ? state.nm.trim().slice(0, 24) : '';
+  if (!nm || !code || window.MochiLink.nameOf(code) === nm) return;
+  window.MochiLink.rename(code, nm);
+  renderMochis();
+}
+// ---------- the Bluetooth bridge (ESP32 dev board), through Mochi (state.bt; Mochi C3 bridge firmware) ----------
+// state.bt = { on: 0|1, dev: { n, m, c: connected }, scan: [{ n, m, r: rssi }], busy: 0|1 }
+function renderBt() {
+  const card = document.getElementById('btCard');
+  if (!card) return;
+  const b = state && state.bt;
+  card.hidden = !b;
+  if (!b) return;
+  const dev = b.dev || {};
+  $('btOn').checked = !!b.on;
+  $('btSub').textContent = !b.on ? 'Đang tắt' : dev.c ? 'Đang phát ra ' + (dev.n || dev.m) : 'Đang chờ loa…';
+  $('btDev').innerHTML = dev.m ? `<div class="mochi${dev.c ? ' on' : ''}"><i></i><b class="nm">🔊 ${esc(dev.n || dev.m)}</b>` +
+    (dev.c ? '<span class="tag">Đã kết nối</span><button type="button" data-bt="disconnect">Ngắt</button>'
+      : `<button type="button" class="primary" data-bt="connect" data-m="${esc(dev.m)}">Nối</button>`) + '</div>' : '';
+  $('btBusy').textContent = b.busy ? '· đang dò…' : '';
+  $('btScan').disabled = !!b.busy || !b.on;
+  const list = (b.scan || []).filter((d) => d.m !== dev.m);
+  $('btList').innerHTML = list.length ? list.map((d) => `<div class="mochi" data-bt="connect" data-m="${esc(d.m)}" role="button" tabindex="0"><i></i>` +
+    `<b class="nm">${esc(d.n || d.m)}</b><small>${d.r > -60 ? 'sóng mạnh' : 'sóng yếu'}</small><button type="button" class="primary">Nối</button></div>`).join('')
+    : `<p class="note" style="margin:0">${b.busy ? 'Đang tìm thiết bị…' : 'Bấm "Dò thiết bị" để tìm loa ở gần.'}</p>`;
+}
+function btSend(op, m) {
+  if (op === 'connect' && !confirm('Nối mạch ESP32 dev với loa này? Loa đang nối sẽ bị ngắt.')) return;
+  if (send('bt', Object.assign({ op }, m ? { m } : {}))) {
+    toast({ on: 'Đang bật Bluetooth…', off: 'Đã tắt Bluetooth', scan: 'Đang dò thiết bị (~10 giây)…', connect: 'Đang nối loa…', disconnect: 'Đã ngắt loa' }[op] || '');
+  }
+}
+$('btOn').addEventListener('change', (e) => btSend(e.target.checked ? 'on' : 'off'));
+$('btScan').addEventListener('click', () => btSend('scan'));
+for (const id of ['btDev', 'btList']) {
+  $(id).addEventListener('click', (e) => {
+    const t = e.target.closest('[data-bt]') || e.target.closest('.mochi[data-bt]');
+    if (t) btSend(t.dataset.bt, t.dataset.m);
+  });
+}
 // ---------- firmware update over Wi-Fi ----------
 // the latest version is the one the web flasher serves for this Mochi's board: manifest-<hw>.json
 // (state.hw "c3" / "s3"; firmware without it is a C3). Fetched again when the board changes.
@@ -546,7 +588,12 @@ function renameMochi(row) {
   let done = false;
   const save = (keep) => {
     if (done) return; done = true;
-    if (keep && inp.value.trim()) { window.MochiLink.rename(row.dataset.k, inp.value); toast('Đã đổi tên ✓'); }
+    if (keep && inp.value.trim()) {
+      window.MochiLink.rename(row.dataset.k, inp.value);
+      // the Mochi in use keeps its name (state.nm), so every phone shows the same one
+      if (row.dataset.k === code && state) send('name', { n: window.MochiLink.nameOf(code) });
+      toast('Đã đổi tên ✓');
+    }
     renderMochis();
   };
   inp.addEventListener('blur', () => save(true));
