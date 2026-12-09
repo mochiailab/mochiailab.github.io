@@ -40,18 +40,18 @@ function create({ box, screen, canvas, send, toast }) {
 
   // ---------- frame: status bar, views, home bar ----------
   function build() {
-    box.innerHTML = `<div class="phone" id="phone">
+    box.innerHTML = `<div class="phone" id="phone"><i class="pwall"></i>
       <div class="pstatus"><b id="pTime">--:--</b><span class="pnotch"></span><span id="pIcons"><i class="pdot" id="pDot"></i>📶 <span id="pVolIc">🔊</span></span></div>
       <div class="pviews">
-        <section class="pview home on" data-view="home">
+        <div class="pview home on" data-view="home">
           <div class="pwidget"><div class="pface" id="pFaceHome"></div><div class="pwtext"><b id="pWho">Mochi</b><small id="pMood">Chạm vào mặt để vuốt ve</small></div></div>
           <div class="papps">
             ${icon('mochi', '🐱', 'Mochi', 'g1')}${icon('music', '🎵', 'Nhạc', 'g2')}${icon('home', '🏠', 'Nhà', 'g3')}${icon('settings', '⚙️', 'Cài đặt', 'g4')}
             ${icon('act:clock_show', '⏰', 'Xem giờ', 'g5')}${icon('act:pomo', '🍅', 'Pomodoro', 'g6')}${icon('link:tinh-nang.html#chu', '✉️', 'Nhắn chữ', 'g7')}${icon('link:giao-dien.html', '🎨', 'Giao diện', 'g8')}
           </div>
           <div class="pdock">${icon('mochi', '🐱', '', 'g1')}${icon('music', '🎵', '', 'g2')}${icon('home', '🏠', '', 'g3')}${icon('settings', '⚙️', '', 'g4')}</div>
-        </section>
-        <section class="pview" data-view="mochi">${head('Mochi')}<div class="pbody">
+        </div>
+        <div class="pview" data-view="mochi">${head('Mochi')}<div class="pbody">
           <div class="pface big" id="pFaceApp"></div>
           <div class="prow two"><button class="pbig talk" data-cmd="talk"><span>🎙️</span>Nói chuyện</button><button class="pbig stop" data-cmd="abort"><span>✋</span>Ngắt lời</button></div>
           <div class="pcard">${slider('vol', '🔊', 0, 100, 'Âm lượng loa')}${slider('bright', '💡', 10, 100, 'Độ sáng')}</div>
@@ -61,8 +61,8 @@ function create({ box, screen, canvas, send, toast }) {
           <div class="pcard"><h5>Màu Mochi</h5><div class="pswatch" id="pColors">${BODY_COLORS.map((c, i) =>
             `<button data-v="${i}" style="background:${c}" aria-label="${BODY_NAMES[i]}" title="${BODY_NAMES[i]}"></button>`).join('')}</div>
             <h5>Kiểu đồng hồ</h5><div class="pchips" id="pFaces">${FACE_NAMES.map((n, i) => `<button data-v="${i}">${n}</button>`).join('')}</div></div>
-        </div></section>
-        <section class="pview" data-view="music">${head('Nhạc')}<div class="pbody">
+        </div></div>
+        <div class="pview" data-view="music">${head('Nhạc')}<div class="pbody">
           <div class="pnow" id="pNow"><div class="pdisc">🎵</div><div><small id="pNowTag">Chưa phát</small><b id="pNowSong">Chọn một bài bên dưới</b></div></div>
           <div class="prow"><button class="pbtn" id="pStop">⏹ Dừng nhạc</button></div>
           <form class="psearch" id="pMusicForm"><input id="pMusicQ" placeholder="Tên bài hát, ca sĩ…" maxlength="80" autocomplete="off"><button class="pbtn pri">▶ Phát</button></form>
@@ -70,15 +70,15 @@ function create({ box, screen, canvas, send, toast }) {
           <div class="pcard"><h5>Nghe gần đây</h5><div class="plist" id="pRecent"></div></div>
           <div class="pcard">${slider('vol2', '🔊', 0, 100, 'Âm lượng loa')}</div>
           <p class="pnote">Mochi lấy nhạc từ máy chủ nhạc trong nhà. Đặt địa chỉ ở <a href="#" data-go="settings:music">Cài đặt › Nhạc</a>, hoặc bảo Mochi "mở nhạc…".</p>
-        </div></section>
-        <section class="pview" data-view="home2">${head('Nhà')}<div class="pbody">
+        </div></div>
+        <div class="pview" data-view="home2">${head('Nhà')}<div class="pbody">
           <div class="phabar"><span id="pHaState">Chưa kết nối</span><button class="pbtn sm" id="pHaRetry">↻</button></div>
           <div class="pchips" id="pHaTabs"></div>
           <div class="ptiles" id="pHaTiles"></div>
           <div class="pcard pempty" id="pHaSetup"><b>🏠 Nối với Home Assistant</b><p>Nhập địa chỉ và mã truy cập Home Assistant trong Cài đặt để bật tắt đèn, quạt, ổ cắm… ngay tại đây.</p>
             <div class="prow"><button class="pbtn pri" data-go="settings:ha">Mở cài đặt</button><button class="pbtn" id="pHaDemo">Xem thử</button></div></div>
-        </div></section>
-        <section class="pview" data-view="settings">${head('Cài đặt')}<div class="pbody" id="pSet"></div></section>
+        </div></div>
+        <div class="pview" data-view="settings">${head('Cài đặt')}<div class="pbody" id="pSet"></div></div>
       </div>
       <div class="phomebar" id="pHomeBar" title="Về màn hình chính"><i></i></div>
     </div>`;
@@ -106,7 +106,7 @@ function create({ box, screen, canvas, send, toast }) {
     built = true;
   }
   const icon = (app, e, t, g) => `<button class="papp ${g}" data-app="${app}"><span>${e}</span>${t ? `<small>${t}</small>` : ''}</button>`;
-  const head = (t) => `<header class="phead"><button class="pback" data-back aria-label="Quay lại">‹</button><b>${t}</b><span></span></header>`;
+  const head = (t) => `<div class="phead"><button class="pback" data-back aria-label="Quay lại">‹</button><b>${t}</b><span></span></div>`;
   const act = (cmd, e, t, v) => `<button class="pact" data-act="${cmd}"${v != null ? ` data-v="${v}"` : ''}><span>${e}</span>${t}</button>`;
   const slider = (id, e, min, max, label) => `<label class="pslider"><span>${e}</span><input type="range" id="p_${id}" min="${min}" max="${max}" aria-label="${label}"><b id="p_${id}V">–</b></label>`;
 
@@ -159,14 +159,19 @@ function create({ box, screen, canvas, send, toast }) {
     if (b.dataset.bt) { bt(b.dataset.bt, b.dataset.m); return; }
   }
 
+  // the iOS-style track fills up to the value (phone.css reads --v)
+  const paint = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+
   // drag: the value follows the finger, Mochi gets it at most every 250 ms and on release
   function wireSlider(id, cmd, label) {
     const el = $('#p_' + id), val = $('#p_' + id + 'V');
     let last = 0, timer = null;
     const push = () => { last = Date.now(); send(cmd, { v: +el.value }); };
+    paint(el);
     el.addEventListener('pointerdown', () => { dragging = cmd; });
     el.addEventListener('input', () => {
       val.textContent = el.value + '%';
+      paint(el);
       clearTimeout(timer);
       if (Date.now() - last > 250) push(); else timer = setTimeout(push, 250);
     });
@@ -211,7 +216,7 @@ function create({ box, screen, canvas, send, toast }) {
   function renderSettings() {
     const el = $('#pSet'); if (!el) return;
     const title = box.querySelector('.pview[data-view="settings"] .phead b');
-    const row = (k, e, t, v) => `<button class="prowbtn" data-set="${k}"><span class="pic">${e}</span>${t}<small>${v || ''}</small><i>›</i></button>`;
+    const row = (k, e, t, v) => `<button class="prowbtn" data-set="${k}"><span class="pic ${k}">${e}</span>${t}<small>${v || ''}</small><i>›</i></button>`;
     const b = st && st.bt;
     if (!sub) {
       title.textContent = 'Cài đặt';
@@ -222,8 +227,8 @@ function create({ box, screen, canvas, send, toast }) {
           ${row('music', '🎵', 'Nhạc', store.get('mochiMusicServer', '') ? 'Đã đặt' : 'Mặc định')}
           ${row('sound', '🔊', 'Âm thanh & màn hình', st && typeof st.volume === 'number' ? st.volume + '%' : '')}
         </div><div class="pcard plain">
-          <a class="prowbtn" href="cai-dat.html"><span class="pic">🛠️</span>Cài đặt đầy đủ<small>Wi-Fi, cập nhật</small><i>›</i></a>
-          <a class="prowbtn" href="giao-dien.html"><span class="pic">🎨</span>Giao diện Mochi<small></small><i>›</i></a>
+          <a class="prowbtn" href="cai-dat.html"><span class="pic full">🛠️</span>Cài đặt đầy đủ<small>Wi-Fi, cập nhật</small><i>›</i></a>
+          <a class="prowbtn" href="giao-dien.html"><span class="pic ui">🎨</span>Giao diện Mochi<small></small><i>›</i></a>
         </div>`;
       return;
     }
@@ -396,7 +401,7 @@ function create({ box, screen, canvas, send, toast }) {
     if (!st) return;
     const setRange = (id, cmd, v) => {
       const el = $('#p_' + id); if (!el || typeof v !== 'number' || dragging === cmd) return;
-      el.value = v; $('#p_' + id + 'V').textContent = v + '%';
+      el.value = v; $('#p_' + id + 'V').textContent = v + '%'; paint(el);
     };
     ['vol', 'vol2', 'vol3'].forEach((id) => setRange(id, 'volume', st.volume));
     ['bright', 'bright3'].forEach((id) => setRange(id, 'bright', st.bright));
