@@ -613,6 +613,45 @@ $('forget').addEventListener('click', () => {
   toast('Đã quên mã trên máy này');
 });
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
+
+// Mochi without a screen (state.hl) can't show its key: read it over the USB cable instead
+// (Web Serial, Chrome / Edge on a computer). The firmware answers the line "key" with
+// "MOCHIKEY:<key>"; the key goes straight into the box, never over the network.
+const usbKeyBtn = $('usbKey');
+if (usbKeyBtn) usbKeyBtn.addEventListener('click', async () => {
+  if (!('serial' in navigator)) { toast('Cần Chrome hoặc Edge trên máy tính để đọc qua USB'); return; }
+  let port = null, reader = null;
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });  // don't hold it in reset
+    toast('Đang đọc mã từ Mochi…');
+    const writer = port.writable.getWriter();
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    reader = port.readable.getReader();
+    let buf = '', key = '';
+    const until = Date.now() + 20000;  // (it may restart when the port opens: give it time to boot)
+    let lastAsk = 0;
+    while (!key && Date.now() < until) {
+      if (Date.now() - lastAsk > 1000) { lastAsk = Date.now(); await writer.write(enc.encode('\nkey\n')); }
+      const r = await Promise.race([reader.read(), new Promise((res) => setTimeout(() => res({ timeout: true }), 300))]);
+      if (r.done) break;
+      if (r.value) buf = (buf + dec.decode(r.value)).slice(-4000);
+      const m = buf.match(/MOCHIKEY:([A-Za-z0-9]{12})/);
+      if (m) key = m[1];
+    }
+    writer.releaseLock();
+    if (!key) { toast('Không đọc được mã: kiểm tra cáp và chọn đúng cổng của Mochi'); return; }
+    $('code').value = prettyKey(normKey(key));
+    connect();
+    toast('Đã nhận mã từ Mochi qua USB ✓');
+  } catch (e) {
+    if (e && e.name !== 'NotFoundError') toast('Không mở được cổng USB: ' + (e.message || e));
+  } finally {
+    try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+  }
+});
 window.MochiLink.keyInput($('code'));
 // "Tắt chế độ nhà phát triển": back to the public site (the saved key stays, unused, until dev mode again)
 $('devOff').addEventListener('click', () => {

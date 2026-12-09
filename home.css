@@ -23,6 +23,44 @@
 /* an S3 Mochi (ST7789 1.69", 240x280 portrait): a tall phone-like frame */
 .screen:has(canvas[data-hw="s3"]) { aspect-ratio: auto; width: min(100%, 300px); justify-self: center; border-radius: 52px; padding: 14px; }
 .screen canvas[data-hw="s3"] { height: auto; aspect-ratio: 240 / 280; border-radius: 40px; }
+/* Mochi without a screen of its own (state.hl): a square 4" touch screen (480x480), the live
+   mirror on its top half, swipeable pages of controls below (home.js) */
+.screen.hl { aspect-ratio: 1 / 1; width: min(100%, 480px); justify-self: center; padding: 10px; border-radius: 34px;
+  display: flex; flex-direction: column; gap: 8px; background: #0c0a14; }
+.screen.hl canvas { height: auto; aspect-ratio: 2 / 1; flex: none; border-radius: 22px; cursor: pointer; }
+.touch { flex: 1; min-height: 0; display: flex; flex-direction: column; color: #fff; user-select: none; }
+.touch[hidden] { display: none; }
+.tpages { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  border-radius: 20px; background: #17131f; touch-action: pan-x; }
+.tpages::-webkit-scrollbar { display: none; }
+.tpage { flex: 0 0 100%; scroll-snap-align: start; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.tpage h4 { margin: 0; font-size: 13px; font-weight: 700; color: #b9b2c9; letter-spacing: .02em; }
+.tgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tgrid.two { grid-template-columns: 1fr 1fr; flex: 1; }
+.tbtn { border: 0; border-radius: 16px; background: #262033; color: #fff; font: inherit; font-size: 12px; font-weight: 600;
+  padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+.tbtn span { font-size: 22px; line-height: 1; }
+.tbtn:active { transform: scale(.95); background: #342b46; }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.tgrid.two .tbtn { font-size: 15px; justify-content: center; }
+.tgrid.two .tbtn span { font-size: 34px; }
+.tbtn.talk { background: linear-gradient(160deg, #ff6aa8, #b44cff); }
+.tbtn.stop { background: #3a2433; }
+.tslider { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.tslider span { width: 24px; text-align: center; font-size: 18px; }
+.tslider b { width: 42px; text-align: right; }
+.tslider input { flex: 1; height: 34px; accent-color: #ff6aa8; touch-action: none; }
+.tswatch { display: flex; gap: 10px; flex-wrap: wrap; }
+.tswatch button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #3a3346; cursor: pointer; }
+.tswatch button.on { border-color: #fff; box-shadow: 0 0 0 3px #ff6aa8; }
+.tchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tchips button { flex: none; border: 0; border-radius: 99px; background: #262033; color: #fff; font: inherit; font-size: 12px;
+  font-weight: 600; padding: 7px 11px; cursor: pointer; }
+.tchips button.on { background: #ff6aa8; }
+.tdots { display: flex; justify-content: center; gap: 6px; padding-top: 7px; }
+.tdots i { width: 7px; height: 7px; border-radius: 50%; background: #4a4258; cursor: pointer; }
+.tdots i.on { background: #ff6aa8; width: 18px; border-radius: 99px; }
+.screen.hl .live-tag { top: 16px; right: 18px; }
 .screen.offline canvas { opacity: .45; filter: grayscale(.7); transition: opacity .4s, filter .4s; }
 .live-tag.on::before { content: "● "; animation: liveBlink 1.4s infinite; }
 @keyframes liveBlink { 50% { opacity: .3; } }
@@ -75,4 +113,18 @@
 @media (max-width: 860px) {
   .home .hero { grid-template-columns: 1fr; padding-top: 20px; }
   .dash, .feats { grid-template-columns: 1fr; }
+}
+/* the 480 px touch screen: beside the text on wide windows, under it otherwise */
+.home .hero:has(.screen.hl) { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); }
+@media (max-width: 1060px) { .home .hero:has(.screen.hl) { grid-template-columns: minmax(0, 1fr); } }
+.screen.hl, .screen.hl .touch, .screen.hl .tpage { min-width: 0; }
+/* phone: the touch screen is ~340 px, tighten the pages so each fits without scrolling */
+@media (max-width: 420px) {
+  .tpage { padding: 8px 10px; gap: 6px; }
+  .tpage h4 { font-size: 11px; }
+  .tswatch { gap: 8px; } .tswatch button { width: 28px; height: 28px; }
+  .tslider input { height: 28px; }
+  .tbtn { padding: 6px 2px; font-size: 11px; } .tbtn span { font-size: 19px; }
+  .tgrid { gap: 6px; } .tgrid.two .tbtn span { font-size: 28px; }
+  .screen.hl { aspect-ratio: auto; } .screen.hl .tpages { flex: none; height: 176px; }
 }

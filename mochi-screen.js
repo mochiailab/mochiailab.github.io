@@ -187,7 +187,13 @@ class MochiScreen {
   }
   // the board comes with each state (firmware without hw = C3, so switching to another Mochi's
   // key switches back too); ?hw= in the URL or opts.board win while no state names one
-  setState(st) { this.state = st; this.setBoard((st && st.hw) || this.forced || 'c3'); }
+  setState(st) {
+    this.state = st;
+    // no screen of its own (state.hl): the page's 4" touch screen (home.js) shows the landscape
+    // 160x80 stage on its top half, whatever the chip
+    this.cv.dataset.hl = st && st.hl ? '1' : '';
+    this.setBoard((st && (st.hl ? 'c3' : st.hw)) || this.forced || 'c3');
+  }
   // "c3" / "s3": sizes the canvas (drawn at L.px x, so it stays sharp when scaled); the page's CSS
   // reads canvas[data-hw] for the aspect ratio
   setBoard(hw) {

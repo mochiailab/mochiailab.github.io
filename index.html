@@ -29,7 +29,7 @@
 <script src="theme.js?v=20261270"></script>
 <link rel="stylesheet" href="site.css?v=20261303">
 <link rel="stylesheet" href="glass.css?v=20261303">
-<link rel="stylesheet" href="home.css?v=20261300">
+<link rel="stylesheet" href="home.css?v=20261314">
 </head>
 <body>
 <header data-active="home"></header>
@@ -49,7 +49,9 @@
         <a class="btn publiconly" href="esp32-c3.html#daydien">🔌 Sơ đồ đấu dây</a>
       </div>
     </div>
-    <div class="screen"><canvas id="live" aria-label="Màn hình Mochi trực tiếp"></canvas><span class="live-tag" id="liveTag">Mô phỏng</span></div>
+    <div class="screen"><canvas id="live" aria-label="Màn hình Mochi trực tiếp"></canvas><span class="live-tag" id="liveTag">Mô phỏng</span>
+      <!-- Mochi without a screen (state.hl): a 4" touch screen under the mirror, home.js fills it -->
+      <div class="touch" id="touch" hidden></div></div>
   </section>
 
   <!-- several Mochis remembered (mochi-link.js list): all of them, and commands to all at once (home.js) -->
@@ -83,6 +85,8 @@
     <div class="card">
       <h2>⚡ Làm nhanh</h2>
       <div class="quick">
+        <button class="q" data-cmd="talk" data-t="Mochi đang nghe, nói đi 🎙️ (bấm lần nữa để dừng)"><span>🎙️</span>Nói chuyện</button>
+        <button class="q" data-cmd="abort" data-t="Đã ngắt lời Mochi ✋"><span>✋</span>Ngắt lời</button>
         <button class="q" data-cmd="feed" data-v="0" data-t="Mochi đang ăn bánh 😋"><span>🍡</span>Cho ăn</button>
         <button class="q" data-cmd="pet" data-t="Đã thả tim 💗"><span>💗</span>Thả tim</button>
         <button class="q" data-cmd="clock_show" data-t="Mochi hiện giờ 8 giây ⏰"><span>⏰</span>Xem giờ</button>
@@ -123,8 +127,8 @@
 <script src="site.js?v=20261303"></script>
 <script src="stats.js?v=20261290"></script>
 <script src="mochi-link.js?v=20261300"></script>
-<script src="mochi-screen.js?v=20261303"></script>
+<script src="mochi-screen.js?v=20261310"></script>
 <script src="cards.js?v=20261260"></script>
-<script src="home.js?v=20261300"></script>
+<script src="home.js?v=20261310"></script>
 </body>
 </html>
