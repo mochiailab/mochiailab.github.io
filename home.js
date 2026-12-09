@@ -17,124 +17,9 @@ $('greet').textContent = h < 11 ? '☀️ Chào buổi sáng' : h < 14 ? '🍱 C
 
 const scr = new MochiScreen($('live'));
 
-// ---------- 4" touch screen for a Mochi without a screen of its own (state.hl) ----------
-// The live mirror sits on the top half; below it, pages to swipe (finger, or drag with the mouse):
-// chat, sound, look, features. Every control sends a command Mochi already knows.
-const touch = (() => {
-  const BODY_COLORS = ['#fac8d4', '#baecd4', '#fce6ac', '#d6c6f6', '#eeeeee', '#000000'];  // MochiDisplay kBodies
-  const BODY_NAMES = ['Hồng', 'Bạc hà', 'Vàng kem', 'Tím', 'Trắng', 'Đen'];
-  const FACE_NAMES = ['Mochi ôm giờ', 'Bầu trời', 'Thẻ thông minh', 'Xiên dango', 'Lịch âm', 'Đêm sao',
-    'Mochi trèo số', 'Trà sữa', 'Theo mùa', 'Thời tiết'];  // clock_style order (mochi-panel.js)
-  const FEATURES = [  // [emoji, label, cmd, extra, toast]; cmd null = link, '' = coming later
-    ['🍡', 'Cho ăn', 'feed', { v: 0 }, 'Mochi đang ăn bánh 😋'],
-    ['🍓', 'Trái cây', 'feed', { v: 1 }, 'Mochi đang ăn trái cây 😋'],
-    ['💗', 'Thả tim', 'pet', null, 'Đã thả tim 💗'],
-    ['⏰', 'Xem giờ', 'clock_show', null, 'Mochi hiện giờ 8 giây'],
-    ['🍅', 'Pomodoro', 'pomo', { v: 1 }, 'Pomodoro: tập trung 25 phút 🍅'],
-    ['😴', 'Ngủ', 'sleep', null, 'Mochi đi ngủ 😴'],
-    ['☀️', 'Thức dậy', 'wake', null, 'Đã đánh thức Mochi'],
-    ['✉️', 'Nhắn chữ', null, 'tinh-nang.html#chu'],
-    ['🎵', 'Nguồn nhạc', '', null, 'Chọn nhạc từ máy tính / điện thoại: sắp có'],
-    ['⚙️', 'Cài đặt', null, 'cai-dat.html'],
-  ];
-  const box = $('touch'), screen = box && box.parentElement;
-  let built = false, on = false, dragging = null;
-
-  function build() {
-    const btn = (cls, e, t, i) => `<button class="tbtn ${cls}" data-i="${i}"><span>${e}</span>${t}</button>`;
-    box.innerHTML = `<div class="tpages" id="tpages">
-      <section class="tpage"><h4>Trò chuyện</h4><div class="tgrid two">
-        <button class="tbtn talk" data-cmd="talk"><span>🎙️</span>Nói chuyện</button>
-        <button class="tbtn stop" data-cmd="abort"><span>✋</span>Ngắt lời</button></div></section>
-      <section class="tpage"><h4>Âm thanh &amp; ánh sáng</h4>
-        <label class="tslider"><span>🔊</span><input type="range" id="tVol" min="0" max="100" aria-label="Âm lượng loa"><b id="tVolV">–</b></label>
-        <label class="tslider"><span>💡</span><input type="range" id="tBright" min="10" max="100" aria-label="Độ sáng"><b id="tBrightV">–</b></label>
-        <small style="color:#8f87a0">Kéo thanh để chỉnh, Mochi đổi theo ngay.</small></section>
-      <section class="tpage"><h4>Màu Mochi</h4><div class="tswatch" id="tColors">${BODY_COLORS.map((c, i) =>
-        `<button data-v="${i}" style="background:${c}" aria-label="${BODY_NAMES[i]}" title="${BODY_NAMES[i]}"></button>`).join('')}</div>
-        <h4>Kiểu đồng hồ</h4><div class="tchips" id="tFaces">${FACE_NAMES.map((n, i) => `<button data-v="${i}">${n}</button>`).join('')}</div></section>
-      <section class="tpage"><div class="tgrid" style="grid-template-columns:repeat(5,1fr)">${FEATURES.map((f, i) => btn('', f[0], f[1], i)).join('')}</div></section>
-    </div><div class="tdots" id="tDots">${'<i></i>'.repeat(4)}</div>`;
-    const pages = $('tpages'), dots = [...$('tDots').children];
-    const pageW = () => pages.clientWidth || 1;
-    const cur = () => Math.round(pages.scrollLeft / pageW());
-    const showDots = () => dots.forEach((d, i) => d.classList.toggle('on', i === cur()));
-    pages.addEventListener('scroll', showDots, { passive: true });
-    dots.forEach((d, i) => d.addEventListener('click', () => pages.scrollTo({ left: i * pageW(), behavior: 'smooth' })));
-    showDots();
-
-    // the mouse cannot swipe a scroll box: drag it by hand, then snap to the nearest page
-    let down = null, moved = false;
-    pages.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.target.closest('input')) return;
-      down = { x: e.clientX, left: pages.scrollLeft }; moved = false;
-      pages.style.scrollSnapType = 'none';
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!down) return;
-      const dx = e.clientX - down.x;
-      if (Math.abs(dx) > 6) moved = true;
-      pages.scrollLeft = down.left - dx;
-    });
-    window.addEventListener('pointerup', () => {
-      if (!down) return;
-      down = null; pages.style.scrollSnapType = '';
-      pages.scrollTo({ left: cur() * pageW(), behavior: 'smooth' });
-    });
-    pages.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.cmd === 'talk') { if (send('talk')) toast('Mochi đang nghe, nói đi 🎙️ (chạm lần nữa để dừng)'); }
-      else if (b.dataset.cmd === 'abort') { if (send('abort')) toast('Đã ngắt lời Mochi ✋'); }
-      else if (b.parentElement.id === 'tColors') { if (send('color', { v: +b.dataset.v })) toast('Màu Mochi: ' + BODY_NAMES[+b.dataset.v]); }
-      else if (b.parentElement.id === 'tFaces') { if (send('clock_style', { v: +b.dataset.v })) toast('Kiểu đồng hồ: ' + FACE_NAMES[+b.dataset.v] + ' (hiện thử 8 giây)'); }
-      else if (b.dataset.i != null) {
-        const [, , cmd, extra, msg] = FEATURES[+b.dataset.i];
-        if (cmd === null) location.href = extra;
-        else if (cmd === '') toast(msg);
-        else if (send(cmd, extra || undefined)) toast(msg);
-      }
-    });
-    slider('tVol', 'tVolV', 'volume', (v) => 'Âm lượng ' + v + '%');
-    slider('tBright', 'tBrightV', 'bright', (v) => 'Độ sáng ' + v + '%');
-    built = true;
-  }
-
-  // drag: the value follows the finger, Mochi gets it at most every 250 ms and on release
-  function slider(id, valId, cmd, label) {
-    const el = $(id), val = $(valId);
-    let last = 0, timer = null;
-    const push = () => { last = Date.now(); send(cmd, { v: +el.value }); };
-    el.addEventListener('pointerdown', () => { dragging = id; });
-    el.addEventListener('input', () => {
-      val.textContent = el.value + '%';
-      clearTimeout(timer);
-      if (Date.now() - last > 250) push(); else timer = setTimeout(push, 250);
-    });
-    el.addEventListener('change', () => { clearTimeout(timer); push(); dragging = null; toast(label(el.value)); });
-  }
-
-  function update(st) {
-    if (!box) return;
-    const want = !!(st && st.hl);
-    if (want && !built) build();
-    if (want !== on) { on = want; box.hidden = !on; screen.classList.toggle('hl', on); }
-    if (!on) return;
-    const set = (id, valId, v) => {
-      if (typeof v !== 'number' || dragging === id) return;
-      $(id).value = v; $(valId).textContent = v + '%';
-    };
-    set('tVol', 'tVolV', st.volume);
-    set('tBright', 'tBrightV', st.bright);
-    [...$('tColors').children].forEach((b, i) => b.classList.toggle('on', i === (st.color || 0)));
-    [...$('tFaces').children].forEach((b, i) => b.classList.toggle('on', i === (st.cstyle != null ? st.cstyle : -1)));
-  }
-
-  // a tap on Mochi's face pets it (like the touch pad on Mochi with a screen)
-  $('live').addEventListener('click', () => { if (on && send('pet')) toast('Mochi được vuốt ve 💗'); });
-  return { update };
-})();
+// ---------- phone-style touch screen for a Mochi without a screen of its own (state.hl, phone.js) ----------
+const touch = window.MochiPhone ? window.MochiPhone.create({ box: $('touch'), screen: $('touch').parentElement, canvas: $('live'),
+  send: (cmd, extra) => send(cmd, extra), toast }) : { update() {}, scene() {} };
 
 function render() {
   const p = state && state.pet;
@@ -181,7 +66,7 @@ function connect(key) {
       try { state = JSON.parse(payload); scr.setState(state); touch.update(state); } catch (e) {}
       if (!askedScene && link.ready) { askedScene = true; link.send('cmd', JSON.stringify({ cmd: 'scene' })); }  // the screen, now
     } else if (leaf === 'scene') {
-      try { scr.setScene(JSON.parse(payload)); sceneAt = Date.now(); } catch (e) {}
+      try { const sc = JSON.parse(payload); scr.setScene(sc); touch.scene(sc); sceneAt = Date.now(); } catch (e) {}
     }
     render();
   }, (st) => { if (st !== 'ready') { online = null; render(); } });
