@@ -123,7 +123,7 @@ class Link {
   connectMq() {
     const mq = new Mqtt(BROKER, 'web-' + Math.random().toString(36).slice(2, 10), (tp, payload) => this.got(tp, payload), (st) => {
       if (mq !== this.mq) return;  // an old socket we replaced
-      if (st === 'ready') { this.tries = 0; ['status', 'state', 'ack', 'scene', 'alarms'].forEach((l) => mq.subscribe(this.k.base + l)); }
+      if (st === 'ready') { this.tries = 0; ['status', 'state', 'ack', 'scene', 'alarms', 'radar'].forEach((l) => mq.subscribe(this.k.base + l)); }
       else if (!this.closed) this.retry();
       this.onState(st);
     });

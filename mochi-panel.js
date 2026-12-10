@@ -94,6 +94,7 @@ function render() {
   document.querySelectorAll('#callLevel button').forEach((b) => b.classList.toggle('on', +b.dataset.v === call));
   const t = state.timer;
   $('timerLeft').textContent = t > 0 ? 'Còn ' + Math.floor(t / 60) + ' phút ' + String(t % 60).padStart(2, '0') + ' giây' : 'Không có hẹn giờ';
+  if (state.lab) { $('info').textContent = 'Mochi Lab S3 (ESP32-S3 không linh kiện: Mochi ảo + radar Wi-Fi) · Wi-Fi ' + (state.wn || '?') + (state.sleep ? ' · Đang ngủ' : ''); renderUpdate(); return; }
   $('info').textContent = 'Mạch ' + BOARD_NAMES[boardOf(state)] + ' · Giờ trên Mochi: ' + state.time + ' · lõi xiaozhi ' + state.fw + (state.sleep ? ' · Đang ngủ' : '') +
     (state.rr ? ' · Đã chạy ' + upText(state.up) + ', lần bật: ' + resetText(state.rr) : '') +
     (state.crash ? ' · Sự cố gần nhất: ' + resetText(state.crash.split('|')[0]) + (state.crash.includes('|') ? ' lúc ' + state.crash.split('|')[1] : '') : '');
@@ -459,6 +460,12 @@ loadLatest('c3');
 const cmpVersion = window.MochiLink.cmpVersion;
 function renderUpdate() {
   if (!state) return;
+  if (state.lab) {  // Mochi Lab S3: a demo firmware, flashed by USB only (no Wi-Fi updates)
+    $('updTitle').textContent = 'Phiên bản: ' + (state.mfw || '?');
+    $('updSub').textContent = 'Mochi Lab là bản thử nghiệm, chỉ nạp lại qua cáp USB.';
+    $('upd').classList.remove('new'); $('updBtn').hidden = true;
+    return;
+  }
   loadLatest(boardOf(state));
   const cur = state.mfw || '';
   $('updTitle').textContent = 'Phiên bản Mochi: ' + (cur || 'cũ (chưa ghi phiên bản)');

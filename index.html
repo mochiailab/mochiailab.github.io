@@ -29,7 +29,7 @@
 <script src="theme.js?v=20261270"></script>
 <link rel="stylesheet" href="site.css?v=20261303">
 <link rel="stylesheet" href="glass.css?v=20261303">
-<link rel="stylesheet" href="home.css?v=20261330">
+<link rel="stylesheet" href="home.css?v=20261346">
 <link rel="stylesheet" href="phone.css?v=20261321">
 </head>
 <body>
@@ -86,7 +86,7 @@
     <div class="card">
       <h2>⚡ Làm nhanh</h2>
       <!-- music (home.js): Mochi's "play" command; the Wi-Fi bridge plays the song in full quality -->
-      <div class="music">
+      <div class="music nolab">
         <div class="mnow" id="mNow"><span class="mdisc">🎵</span><div><small id="mTag">Chưa phát</small><b id="mSong">Gõ tên bài hoặc chọn bài bên dưới</b></div>
           <button class="mstop needlink" id="mStop">⏹ Dừng nhạc</button></div>
         <form class="mform" id="mForm"><input id="mQ" maxlength="80" placeholder="Tìm như YouTube: bài hát, ca sĩ, chủ đề…" autocomplete="off"><button class="btn primary needlink" id="mPlay">▶ Phát</button></form>
@@ -94,17 +94,28 @@
         <div class="mvol"><span>🔊</span><input type="range" class="needlink" id="mVol" min="0" max="100" step="5" aria-label="Âm lượng loa"><b id="mVolV">–</b></div>
       </div>
       <div class="quick">
-        <button class="q" data-cmd="talk" data-t="Mochi đang nghe, nói đi 🎙️ (bấm lần nữa để dừng)"><span>🎙️</span>Nói chuyện</button>
-        <button class="q" data-cmd="abort" data-t="Đã ngắt lời Mochi ✋"><span>✋</span>Ngắt lời</button>
+        <button class="q nolab" data-cmd="talk" data-t="Mochi đang nghe, nói đi 🎙️ (bấm lần nữa để dừng)"><span>🎙️</span>Nói chuyện</button>
+        <button class="q nolab" data-cmd="abort" data-t="Đã ngắt lời Mochi ✋"><span>✋</span>Ngắt lời</button>
         <button class="q" data-cmd="feed" data-v="0" data-t="Mochi đang ăn bánh 😋"><span>🍡</span>Cho ăn</button>
         <button class="q" data-cmd="pet" data-t="Đã thả tim 💗"><span>💗</span>Thả tim</button>
         <button class="q" data-cmd="clock_show" data-t="Mochi hiện giờ 8 giây ⏰"><span>⏰</span>Xem giờ</button>
-        <button class="q" data-cmd="pomo" data-v="1" data-t="Pomodoro: tập trung 25 phút 🍅"><span>🍅</span>Pomodoro</button>
+        <button class="q nolab" data-cmd="pomo" data-v="1" data-t="Pomodoro: tập trung 25 phút 🍅"><span>🍅</span>Pomodoro</button>
         <button class="q" data-href="tinh-nang.html#chu"><span>✉️</span>Nhắn chữ</button>
         <button class="q" data-cmd="sleep" data-t="Mochi đi ngủ 😴"><span>😴</span>Ngủ ngay</button>
       </div>
-      <div class="qrow"><div>Gọi để trò chuyện<small>Gọi to "Mochi ơi!" là Mochi nghe luôn</small></div><button class="gtoggle" id="qCall" aria-label="Gọi để trò chuyện"></button></div>
-      <div class="qrow"><div>Tiếng khi chạm<small>"pi-pu-pi" và "kyu-kyu-kyu"</small></div><button class="gtoggle" id="qTsnd" aria-label="Tiếng khi chạm"></button></div>
+      <div class="qrow nolab"><div>Gọi để trò chuyện<small>Gọi to "Mochi ơi!" là Mochi nghe luôn</small></div><button class="gtoggle" id="qCall" aria-label="Gọi để trò chuyện"></button></div>
+      <div class="qrow nolab"><div>Tiếng khi chạm<small>"pi-pu-pi" và "kyu-kyu-kyu"</small></div><button class="gtoggle" id="qTsnd" aria-label="Tiếng khi chạm"></button></div>
+    </div>
+  </div>
+  <!-- Mochi Lab S3 (state.lab): its Wi-Fi motion radar, sealed "radar" topic (home.js + radar-scope.js) -->
+  <div class="card needkey radarcard" id="radarCard" hidden>
+    <canvas id="radarScope" width="560" height="560" aria-label="Màn ra-đa"></canvas>
+    <div>
+      <h2>📡 Radar Wi-Fi</h2>
+      <b class="rstate" id="radarState">Đang chờ sóng…</b>
+      <small id="radarSub"></small>
+      <p class="rnote">Chấm đỏ hiện khi có người cử động giữa Mochi Lab và router. Wi-Fi không đo được vị trí thật: hướng và khoảng cách trên màn chỉ là minh hoạ.</p>
+      <button class="btn needlink" id="radarCal">🧹 Hiệu chỉnh khi phòng trống</button>
     </div>
   </div>
   <!-- without a key (theme.js: html[data-key="0"]) the home page is a showcase -->
@@ -133,10 +144,11 @@
 <footer></footer>
 <script src="site.js?v=20261303"></script>
 <script src="stats.js?v=20261290"></script>
-<script src="mochi-link.js?v=20261300"></script>
+<script src="mochi-link.js?v=20261345"></script>
 <script src="mochi-screen.js?v=20261310"></script>
 <script src="cards.js?v=20261345"></script>
 <script src="phone.js?v=20261331"></script>
-<script src="home.js?v=20261331"></script>
+<script src="radar-scope.js?v=20261345"></script>
+<script src="home.js?v=20261345"></script>
 </body>
 </html>

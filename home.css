@@ -95,4 +95,15 @@
   .home .hero { grid-template-columns: 1fr; padding-top: 20px; }
   .dash, .feats { grid-template-columns: 1fr; }
 }
-}
+
+/* Mochi Lab S3 (state.lab): the radar card; the controls it has no use for are hidden */
+.lab .nolab { display: none !important; }
+.home .card.radarcard { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 20px; align-items: center; margin-top: 16px; }
+.home .card.radarcard[hidden] { display: none; }
+.radarcard canvas { width: 100%; aspect-ratio: 1; border-radius: 50%; display: block; box-shadow: 0 0 0 2px #1f5a38, 0 0 26px #5ae67833; }
+.radarcard h2 { margin: 0 0 6px; }
+.radarcard .rstate { display: block; font-size: 22px; }
+.radarcard .rstate.p { color: #ff5a6a; }
+.radarcard small { display: block; color: var(--muted); margin-top: 2px; }
+.radarcard .rnote { font-size: 13px; color: var(--muted); margin: 10px 0; }
+@media (max-width: 620px) { .home .card.radarcard { grid-template-columns: 1fr; justify-items: center; text-align: center; } .radarcard canvas { max-width: 260px; } }
