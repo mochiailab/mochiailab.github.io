@@ -83,13 +83,23 @@ class MochiRadar {
 window.MochiRadar = MochiRadar;
 
 const KEY = 'mochiRoomMap';
-const DEF_POS = { s3: [0.5, 0.82], r: [0.1, 0.12] }, PEER_POS = [[0.9, 0.15], [0.5, 0.1], [0.08, 0.6], [0.92, 0.6]];
+const DEF_POS = { s3: [0.08, 0.5], r: [0.42, 0.06] }, PEER_POS = [[0.94, 0.5], [0.36, 0.72], [0.94, 0.92], [0.64, 0.5]];  // (along the walls, off the furniture labels; the user drags them to the real places)
+// The user's room (their sketch, 2026-12-11): PC desk top-left, bed top-right, door bottom-left,
+// wardrobe bottom-right. Index = Mochi Lab's learned zone (radar "z"); rect [x, y, w, h] in room fractions.
+const ZONES = [
+  { n: 'Bàn PC', e: '🖥️', r: [0.03, 0.03, 0.36, 0.42], c: [0.21, 0.24] },
+  { n: 'Giường', e: '🛏️', r: [0.46, 0.03, 0.51, 0.40], c: [0.71, 0.23] },
+  { n: 'Cửa', e: '🚪', r: [0.03, 0.70, 0.30, 0.27], c: [0.18, 0.84] },
+  { n: 'Tủ quần áo', e: '👕', r: [0.40, 0.80, 0.55, 0.17], c: [0.67, 0.86] },
+  { n: 'Giữa phòng', e: '⭕', r: [0.33, 0.47, 0.34, 0.24], c: [0.5, 0.59] },
+];
 class MochiRoomMap {
   constructor(canvas, opts = {}) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.opts = opts;
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
     this.w = saved.w || 5; this.h = saved.h || 4;   // metres
     this.pos = saved.pos || {}; this.names = saved.names || {};
+    this.app = {}; this.appList = [];  // names from the app's Mochi list: by MAC (state.mac) and all of them
     this.r = null; this.at = 0; this.estimate = null; this.sm = null; this.heat = null; this.last = 0;
     this.GX = 40; this.GY = 32;
     this.drag = null;
@@ -108,7 +118,7 @@ class MochiRoomMap {
   feed(r) { this.r = r; this.at = Date.now(); this.solve(); }
   nodes() {  // [{id, name, kind}] Mochi Lab, the router and every link Mochi
     const out = [{ id: 's3', name: this.names.s3 || 'Mochi Lab', kind: 's3' }, { id: 'r', name: this.names.r || 'Router', kind: 'r' }];
-    ((this.r && this.r.l) || []).forEach((l) => out.push({ id: l.m, name: this.names[l.m] || 'Mochi …' + l.m.slice(2), kind: 'm', link: l }));
+    ((this.r && this.r.l) || []).forEach((l) => out.push({ id: l.m, name: this.names[l.m] || this.app[l.m] || 'Mochi …' + l.m.slice(2), kind: 'm', link: l }));
     return out;
   }
   p(id) {
@@ -157,6 +167,8 @@ class MochiRoomMap {
   }
   // where something sits, for the text: "about 2.1 m from Mochi Lab, towards Loa Mochi"
   describe() {
+    const r = this.r;
+    if (r && r.zl && r.p) return r.z >= 0 ? 'Có người ở ' + ZONES[r.z].e + ' ' + ZONES[r.z].n : 'Có người, chưa rõ khu nào';
     const e = this.estimate; if (!e) return '';
     const s3 = this.p('s3'); let near = null, nd = 1e9;
     for (const n of this.nodes()) {
@@ -194,29 +206,69 @@ class MochiRoomMap {
   }
   up() { clearTimeout(this.lp); if (this.drag && this.drag.moved) { this.save(); this.solve(); } this.drag = null; }
   rename(n) {
-    const v = prompt('Tên cho ' + n.name + ':', n.name);
+    const opts = this.appList.filter((x) => x && x !== n.name);
+    const v = prompt('Tên cho ' + n.name + (opts.length ? '\nGõ số để chọn tên trong app: ' + opts.map((x, i) => (i + 1) + ' ' + x).join(' · ') : '') + '\n(để trống = tên trong app)', n.name);
     if (v === null) return;
-    if (v.trim()) this.names[n.id] = v.trim().slice(0, 24); else delete this.names[n.id];
+    const t = v.trim(), pick = /^\d+$/.test(t) ? opts[+t - 1] : null;
+    if (pick || t) this.names[n.id] = (pick || t).slice(0, 24); else delete this.names[n.id];
     this.save();
   }
+  zoneName(z) { return ZONES[z] ? ZONES[z].n : ''; }
   // drawing units: bigger icons and text when the canvas is shown small (phones)
   get u() { return Math.max(1, Math.min(2.2, this.cv.width / (this.cv.clientWidth || this.cv.width) * 0.75)); }
   draw(now) {
     const g = this.g, CW = this.cv.width, CH = this.cv.height, f = this.frame(), W = this.w, H = this.h, u = this.u;
     const dark = matchMedia('(prefers-color-scheme: dark)').matches || document.documentElement.dataset.theme === 'dark';
+    const X = (fx) => f.x0 + fx * W * f.k, Y = (fy) => f.y0 + fy * H * f.k, RW = W * f.k, RH = H * f.k;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH);
-    g.fillStyle = dark ? '#0f1a14' : '#f4fbf6'; g.strokeStyle = dark ? '#2f6b48' : '#8cc4a2'; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(f.x0, f.y0, W * f.k, H * f.k, 14); g.fill(); g.stroke();
-    g.strokeStyle = dark ? '#1d3a2a' : '#dcefe3'; g.lineWidth = 1;
-    for (let m = 1; m < W; m++) { g.beginPath(); g.moveTo(f.x0 + m * f.k, f.y0); g.lineTo(f.x0 + m * f.k, f.y0 + H * f.k); g.stroke(); }
-    for (let m = 1; m < H; m++) { g.beginPath(); g.moveTo(f.x0, f.y0 + m * f.k); g.lineTo(f.x0 + W * f.k, f.y0 + m * f.k); g.stroke(); }
-    g.fillStyle = dark ? '#7fb898' : '#5b8a70'; g.font = `600 ${15 * u}px system-ui, sans-serif`; g.textAlign = 'center';
-    g.fillText(W.toFixed(1).replace('.0', '') + ' m', CW / 2, f.y0 + H * f.k + 22 * u);
-    g.save(); g.translate(f.x0 - 14 * u, CH / 2); g.rotate(-Math.PI / 2); g.fillText(H.toFixed(1).replace('.0', '') + ' m', 0, 0); g.restore();
-    const live = this.fresh;
-    // heat: where the disturbed links cross
-    if (live && this.heat && this.hmax > 0.12) {
-      const cw = W * f.k / this.GX, ch = H * f.k / this.GY;
+    // floor (boards)
+    g.fillStyle = dark ? '#1a1712' : '#fbf6ee'; g.beginPath(); g.roundRect(f.x0, f.y0, RW, RH, 10); g.fill();
+    g.strokeStyle = dark ? 'rgba(255,255,255,0.035)' : 'rgba(120,90,50,0.06)'; g.lineWidth = 1;
+    for (let x = f.x0 + 18; x < f.x0 + RW; x += 18) { g.beginPath(); g.moveTo(x, f.y0); g.lineTo(x, f.y0 + RH); g.stroke(); }
+    const live = this.fresh, r = this.r, zl = (r && r.zl) || 0, zNow = live && r && r.p && r.z >= 0 ? r.z : -1;
+    const learning = live && r && r.zi >= 0 ? r.zi : -1, pulse = 0.5 + 0.5 * Math.sin(now / 200);
+    // furniture = the zones Mochi Lab learns (red: someone there now, blue: learning)
+    ZONES.forEach((z, i) => {
+      const [zx, zy, zw, zh] = z.r, x = X(zx), y = Y(zy), w = zw * RW, h = zh * RH, mid = i === 4;
+      const hot = i === zNow, lrn = i === learning;
+      g.fillStyle = hot ? `rgba(255,70,80,${0.28 + 0.22 * pulse})` : lrn ? `rgba(80,160,255,${0.2 + 0.2 * pulse})`
+        : mid ? 'rgba(0,0,0,0)' : dark ? '#2a251d' : '#efe4d3';
+      g.strokeStyle = hot ? '#ff4a5a' : lrn ? '#4aa0ff' : dark ? '#4a4032' : '#d6c4a8';
+      g.lineWidth = hot || lrn ? 3 : 1.5; g.setLineDash(mid && !hot && !lrn ? [8, 7] : []);
+      g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); g.setLineDash([]);
+      if (i === 1) {  // bed: blanket + two pillows by the wall
+        g.fillStyle = hot ? 'rgba(255,90,100,0.3)' : dark ? '#33405a' : '#cfe0f5'; g.beginPath(); g.roundRect(x + 8, y + 8, w * 0.74, h - 16, 10); g.fill();
+        g.fillStyle = dark ? '#3a3328' : '#fffaf2';
+        g.beginPath(); g.roundRect(x + w * 0.85, y + 8, w * 0.11, h * 0.4, 8); g.fill();
+        g.beginPath(); g.roundRect(x + w * 0.85, y + h * 0.52, w * 0.11, h * 0.4, 8); g.fill();
+      }
+      if (i === 0) {  // desk along the wall + chair
+        g.fillStyle = dark ? '#3d3426' : '#dcc6a3'; g.beginPath(); g.roundRect(x + 6, y + 6, w - 12, h * 0.3, 8); g.fill();
+        g.fillStyle = dark ? '#504535' : '#c9ae86'; g.beginPath(); g.arc(x + w / 2, y + h * 0.62, Math.min(w, h) * 0.13, 0, 7); g.fill();
+      }
+      if (i === 3) {  // wardrobe doors
+        g.strokeStyle = dark ? '#5b4f3d' : '#c6ad88'; g.lineWidth = 2;
+        for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(x + w * k / 3, y + 4); g.lineTo(x + w * k / 3, y + h - 4); g.stroke(); }
+      }
+      g.fillStyle = hot ? '#ff3b4a' : dark ? '#e9dcc6' : '#5a4a33'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `${(mid ? 15 : 19) * u}px system-ui, sans-serif`; g.fillText(z.e, x + w / 2, y + h / 2 - 10 * u);
+      g.font = `700 ${12.5 * u}px system-ui, sans-serif`;
+      g.fillText(z.n + ((zl >> i) & 1 ? ' ✓' : ''), x + w / 2, y + h / 2 + 11 * u);
+      g.textBaseline = 'alphabetic';
+    });
+    // walls, with the door opening (bottom-left) and its swing
+    const T = 7, d0 = X(0.06), d1 = X(0.30);
+    g.strokeStyle = dark ? '#c9b89c' : '#3d3226'; g.lineWidth = T; g.lineCap = 'square';
+    g.beginPath(); g.moveTo(d0, f.y0 + RH); g.lineTo(f.x0, f.y0 + RH); g.lineTo(f.x0, f.y0); g.lineTo(f.x0 + RW, f.y0); g.lineTo(f.x0 + RW, f.y0 + RH); g.lineTo(d1, f.y0 + RH); g.stroke();
+    g.lineCap = 'butt'; g.lineWidth = 2; g.setLineDash([5, 5]);
+    g.beginPath(); g.arc(d0, f.y0 + RH, d1 - d0, -Math.PI / 2, 0); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(d0, f.y0 + RH); g.lineTo(d0, f.y0 + RH - (d1 - d0)); g.stroke();
+    g.fillStyle = dark ? '#a89a82' : '#7a6a52'; g.font = `600 ${13 * u}px system-ui, sans-serif`; g.textAlign = 'center';
+    g.fillText(W.toFixed(1).replace('.0', '') + ' m', CW / 2, f.y0 + RH + 24 * u);
+    g.save(); g.translate(f.x0 - 16 * u, CH / 2); g.rotate(-Math.PI / 2); g.fillText(H.toFixed(1).replace('.0', '') + ' m', 0, 0); g.restore();
+    // heat: only while no zone is learned (the learned zones are more reliable than the geometry)
+    if (live && !zl && this.heat && this.hmax > 0.12) {
+      const cw = RW / this.GX, ch = RH / this.GY;
       for (let j = 0; j < this.GY; j++) for (let i = 0; i < this.GX; i++) {
         const v = this.heat[j * this.GX + i] / Math.max(this.hmax, 1); if (v < 0.08) continue;
         g.fillStyle = `rgba(255,70,70,${Math.min(0.42, v * 0.42)})`;
@@ -226,14 +278,15 @@ class MochiRoomMap {
     // links
     for (const l of live ? this.links() : []) {
       const a = this.xy(l.id), b = this.xy('s3'), k = Math.max(0, Math.min(1, (l.k - 0.7) / 0.8));
-      g.strokeStyle = `rgb(${90 + 165 * k | 0},${200 - 140 * k | 0},${110 - 40 * k | 0})`; g.lineWidth = 3 + k * 5;
+      g.strokeStyle = `rgba(${90 + 165 * k | 0},${200 - 140 * k | 0},${110 - 40 * k | 0},${zl ? 0.45 : 0.9})`; g.lineWidth = 2 + k * 4;
       g.setLineDash(l.k >= 1 ? [] : [10, 8]);
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
     }
     g.setLineDash([]);
     // the person
-    if (live && this.sm) {
-      const x = f.x0 + this.sm.x * f.k, y = f.y0 + this.sm.y * f.k, pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    const who = zl ? (zNow >= 0 ? [X(ZONES[zNow].c[0]), Y(ZONES[zNow].c[1])] : null) : live && this.sm ? [f.x0 + this.sm.x * f.k, f.y0 + this.sm.y * f.k] : null;
+    if (who) {
+      const [x, y] = who;
       const glow = g.createRadialGradient(x, y, 0, x, y, 46);
       glow.addColorStop(0, 'rgba(255,50,60,0.75)'); glow.addColorStop(1, 'rgba(255,50,60,0)');
       g.fillStyle = glow; g.beginPath(); g.arc(x, y, 46, 0, 7); g.fill();
@@ -255,8 +308,9 @@ class MochiRoomMap {
       g.textAlign = 'center';
       g.globalAlpha = 1;
     }
-    if (!live) { g.fillStyle = dark ? '#9bb' : '#678'; g.font = `600 ${18 * u}px system-ui, sans-serif`; g.fillText('Đang chờ sóng từ Mochi Lab…', CW / 2, f.y0 + 30); }
+    if (!live) { g.fillStyle = dark ? '#9bb' : '#678'; g.font = `600 ${18 * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText('Đang chờ sóng từ Mochi Lab…', CW / 2, Y(0.5)); }
   }
 }
 window.MochiRoomMap = MochiRoomMap;
+window.MochiRoomZones = ZONES;
 })();

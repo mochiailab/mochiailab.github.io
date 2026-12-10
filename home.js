@@ -38,6 +38,7 @@ function render() {
   const lab = !!(state && state.lab);  // Mochi Lab S3: a bare ESP32-S3 (virtual Mochi + Wi-Fi radar)
   document.body.classList.toggle('lab', lab);
   $('radarCard').hidden = !lab;
+  if (lab) alarmView(state);
   if (state) {
     $('qCall').classList.toggle('on', (state.call || 0) > 0);
     $('qTsnd').classList.toggle('on', state.tsnd !== 0);
@@ -91,8 +92,43 @@ function radarText(r) {
   const nl = (r.l || []).length, nOn = (r.l || []).filter((l) => l.n >= 3).length;
   sub.textContent = `${r.pps} gói/giây · mức ${r.s.toFixed(2)} / ngưỡng ${r.th.toFixed(2)}${r.ok ? '' : ' · chưa hiệu chỉnh'}` +
     (nl ? ` · nghe ${nOn}/${nl} Mochi khác` : '');
-  $('radarWhere').textContent = room && room.estimate && !r.cal ? '📍 ' + room.describe() : '';
+  const where = room && !r.cal ? room.describe() : '';
+  $('radarWhere').textContent = where ? '📍 ' + where : '';
+  zoneButtons(r);
 }
+// "Học từng khu": one button per place of the room map; ✓ = learned, blue = learning now
+function zoneButtons(r) {
+  const Z = window.MochiRoomZones || [], box = $('zLearn');
+  if (!box.children.length) {
+    box.innerHTML = Z.map((z, i) => `<button data-z="${i}">${z.e} ${z.n}</button>`).join('');
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const z = Z[+b.dataset.z];
+      if (send('zone_learn', { v: +b.dataset.z })) toast('Đi lại nhẹ nhàng trong khu ' + z.n + ' 15 giây');
+    });
+  }
+  [...box.children].forEach((b, i) => {
+    const lrn = r && r.zi === i;
+    b.classList.toggle('ok', !!(r && (r.zl >> i) & 1)); b.classList.toggle('lrn', !!lrn);
+    b.textContent = Z[i].e + ' ' + Z[i].n + (lrn ? ' … ' + r.zt + 's' : r && (r.zl >> i) & 1 ? ' ✓' : '');
+  });
+}
+zoneButtons(null);
+$('zForget').addEventListener('click', () => {
+  if (confirm('Xoá mọi khu Mochi Lab đã học?') && send('zone_learn', { v: -1 })) toast('Đã xoá, học lại từng khu nhé');
+});
+// alarm switch: state "al" (armed), "ah" (Mochi Hub set for Telegram)
+function alarmView(st) {
+  const on = !!(st && st.al), row = $('alarmOn').closest('.alarmrow');
+  $('alarmOn').checked = on; row.classList.toggle('on', on);
+  $('alarmSub').textContent = st && st.ah === 0 ? 'Chưa nối Mochi Hub (cài qua cáp USB)' :
+    on ? 'Đang bật: có người vào phòng là nhắn Telegram (sau 60 s để bạn ra khỏi phòng)' : 'Có người vào phòng thì Mochi Hub nhắn Telegram';
+}
+$('alarmOn').addEventListener('change', () => {
+  const on = $('alarmOn').checked;
+  if (send('alarm', { v: on ? 1 : 0 })) toast(on ? '🚨 Báo động bật sau 60 giây, ra khỏi phòng nhé' : 'Đã tắt báo động');
+  else $('alarmOn').checked = !on;
+});
 // tabs: the round radar or the room map (remembered)
 function radarView(v) {
   document.querySelectorAll('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
@@ -236,6 +272,9 @@ function allMochis(active) {
         `<div><b>${name}</b><small>${m.k === active ? 'Đang xem · ' : ''}${sub}</small></div><i></i></button>`;
     }).join('');
   };
+  // the room map names each Mochi as in this list: by the MAC in its state (firmware 2026.12.11+)
+  const appName = (m) => { if (room && m.state && m.state.mac) room.app[m.state.mac] = m.n; };
+  if (room) room.appList = all.filter((m) => m.k !== active).map((m) => m.n);
   for (const m of all) {
     if (m.k === active) {  // share the page's link: read its messages through a second listener
       m.link = link;
@@ -243,14 +282,14 @@ function allMochis(active) {
       link.onMessage = (leaf, payload) => {
         orig(leaf, payload);
         if (leaf === 'status') m.online = payload === 'online';
-        else if (leaf === 'state') { try { m.state = JSON.parse(payload); } catch (e) {} }
+        else if (leaf === 'state') { try { m.state = JSON.parse(payload); appName(m); } catch (e) {} }
         draw();
       };
       continue;
     }
     m.link = new ML.Link(m.k, (leaf, payload) => {
       if (leaf === 'status') m.online = payload === 'online';
-      else if (leaf === 'state') { try { m.state = JSON.parse(payload); } catch (e) {} }
+      else if (leaf === 'state') { try { m.state = JSON.parse(payload); appName(m); } catch (e) {} }
       else return;
       draw();
     }, (st) => {  // Mochi keeps "online" retained: none a few seconds after connecting = it is off
