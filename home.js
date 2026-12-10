@@ -155,6 +155,33 @@ $('alarmOn').addEventListener('change', () => {
   else $('alarmOn').checked = !on;
 });
 
+// tabs: the round radar or the room map (remembered)
+function radarView(v) {
+  document.querySelectorAll('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('radarCard').classList.toggle('map', v === 'map');
+  $('roomBox').hidden = v !== 'map';
+  try { localStorage.setItem('mochiRadarView', v); } catch (e) {}
+}
+document.querySelectorAll('.rtabs button').forEach((b) => b.addEventListener('click', () => radarView(b.dataset.v)));
+radarView(localStorage.getItem('mochiRadarView') === 'map' ? 'map' : 'scope');
+if (room) {
+  $('roomW').value = room.w; $('roomH').value = room.h;
+  const size = () => room.setSize($('roomW').value, $('roomH').value);
+  $('roomW').addEventListener('change', size); $('roomH').addEventListener('change', size);
+}
+$('radarScan').addEventListener('click', () => {
+  if (send('radar_scan')) toast('Mochi Lab đang tìm các Mochi trong Wi-Fi nhà (Mochi đang ngủ Wi-Fi có thể mất 1-2 phút)');
+});
+setInterval(() => {
+  if (state && state.lab && link && link.ready && !document.hidden) link.send('cmd', JSON.stringify({ cmd: 'radar' }));
+}, 45000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state && state.lab && link && link.ready) link.send('cmd', JSON.stringify({ cmd: 'radar' }));
+});
+$('radarCal').addEventListener('click', () => {
+  if (send('radar_cal')) toast('Ra khỏi phòng hoặc đứng yên: Mochi Lab học phòng trống 10 giây');
+});
+
 function send(cmd, extra) {
   if (!link || !link.ready) { toast('Chưa kết nối được Mochi'); return false; }
   return link.send('cmd', JSON.stringify(Object.assign({ cmd }, extra || {})));
