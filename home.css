@@ -110,7 +110,9 @@
 .radarcard .rtabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); margin-bottom: 10px; }
 .radarcard .rtabs button { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .radarcard .rtabs button.on { background: var(--accent); color: #fff; }
-.radarcard .rwhere { display: block; margin-top: 8px; color: #ff4a5a; }
+.radarcard .rwhere { display: block; margin-top: 8px; color: #ff4a5a; min-height: 1.4em; }
+/* the live numbers change twice a second: fixed-width digits and room for two lines, so the card never jumps */
+.radarcard #radarSub { font-variant-numeric: tabular-nums; min-height: 2.8em; line-height: 1.4; }
 .radarcard .roommap { grid-column: 1 / -1; }
 .radarcard .roommap[hidden] { display: none; }
 .radarcard .roommap canvas { width: 100%; max-width: 720px; aspect-ratio: 720 / 560; display: block; margin: 0 auto; border-radius: 18px; box-shadow: none; touch-action: none; cursor: grab; }
@@ -125,6 +127,10 @@
 .radarcard .tog input:checked + i { background: #ff4a5a; }
 .radarcard .tog input:checked + i::after { transform: translateX(22px); }
 .radarcard .alarmrow.on { background: color-mix(in srgb, #ff4a5a 20%, transparent); }
+.radarcard .azones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+.radarcard .azones button { border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.radarcard .azones button.on { background: #ff4a5a; border-color: #ff4a5a; color: #fff; }
+.radarcard .azones button:disabled { opacity: 0.4; cursor: not-allowed; }
 .radarcard .zlearn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
 .radarcard .zlearn > b { width: 100%; text-align: center; }
 .radarcard #zLearn { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }

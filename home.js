@@ -95,6 +95,7 @@ function radarText(r) {
   const where = room && !r.cal ? room.describe() : '';
   $('radarWhere').textContent = where ? '📍 ' + where : '';
   zoneButtons(r);
+  if (r.zl !== alarmZl) { alarmZl = r.zl || 0; alarmView(); }
 }
 // "Học từng khu": one button per place of the room map; ✓ = learned, blue = learning now
 function zoneButtons(r) {
@@ -117,43 +118,41 @@ zoneButtons(null);
 $('zForget').addEventListener('click', () => {
   if (confirm('Xoá mọi khu Mochi Lab đã học?') && send('zone_learn', { v: -1 })) toast('Đã xoá, học lại từng khu nhé');
 });
-// alarm switch: state "al" (armed), "ah" (Mochi Hub set for Telegram)
+// alarm switch: state "al" (armed), "am" (zones that set it off, bit z; 0 = whole room),
+// "ah" (Mochi Hub set for Telegram); zone chips need the zone learned ("zl" from the radar)
+let alarmSt = null, alarmZl = 0;
 function alarmView(st) {
-  const on = !!(st && st.al), row = $('alarmOn').closest('.alarmrow');
+  if (st) alarmSt = st;
+  st = alarmSt;
+  const on = !!(st && st.al), mask = (st && st.am) || 0, row = $('alarmOn').closest('.alarmrow'), Z = window.MochiRoomZones || [];
   $('alarmOn').checked = on; row.classList.toggle('on', on);
+  const where = mask ? Z.filter((z, i) => (mask >> i) & 1).map((z) => z.n).join(', ') : 'cả phòng';
   $('alarmSub').textContent = st && st.ah === 0 ? 'Chưa nối Mochi Hub (cài qua cáp USB)' :
-    on ? 'Đang bật: có người vào phòng là nhắn Telegram (sau 60 s để bạn ra khỏi phòng)' : 'Có người vào phòng thì Mochi Hub nhắn Telegram';
+    on ? 'Đang bật (' + where + '): có người là nhắn Telegram' : 'Có người vào ' + where + ' thì Mochi Hub nhắn Telegram';
+  const box = $('alarmZones');
+  if (!box.children.length) {
+    box.innerHTML = '<button data-m="all">🏠 Cả phòng</button>' + Z.map((z, i) => `<button data-z="${i}">${z.e} ${z.n}</button>`).join('');
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      let m = (alarmSt && alarmSt.am) || 0;
+      m = b.dataset.m === 'all' ? 0 : m ^ (1 << +b.dataset.z);
+      if (send('alarm', { v: alarmSt && alarmSt.al ? 1 : 0, m })) {
+        alarmSt = Object.assign({}, alarmSt, { am: m }); alarmView();
+        toast(m ? 'Báo động khi có người ở: ' + Z.filter((z, i) => (m >> i) & 1).map((z) => z.n).join(', ') : 'Báo động cả phòng');
+      }
+    });
+  }
+  [...box.children].forEach((b) => {
+    if (b.dataset.m === 'all') { b.classList.toggle('on', !mask); return; }
+    const i = +b.dataset.z, learned = (alarmZl >> i) & 1;
+    b.disabled = !learned; b.title = learned ? '' : 'Học khu này trước (bên dưới bản đồ)';
+    b.classList.toggle('on', !!((mask >> i) & 1));
+  });
 }
 $('alarmOn').addEventListener('change', () => {
-  const on = $('alarmOn').checked;
-  if (send('alarm', { v: on ? 1 : 0 })) toast(on ? '🚨 Báo động bật sau 60 giây, ra khỏi phòng nhé' : 'Đã tắt báo động');
+  const on = $('alarmOn').checked, m = (alarmSt && alarmSt.am) || 0;
+  if (send('alarm', { v: on ? 1 : 0, m })) toast(on ? '🚨 Báo động bật sau 60 giây, ra khỏi phòng nhé' : 'Đã tắt báo động');
   else $('alarmOn').checked = !on;
-});
-// tabs: the round radar or the room map (remembered)
-function radarView(v) {
-  document.querySelectorAll('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-  $('radarCard').classList.toggle('map', v === 'map');
-  $('roomBox').hidden = v !== 'map';
-  try { localStorage.setItem('mochiRadarView', v); } catch (e) {}
-}
-document.querySelectorAll('.rtabs button').forEach((b) => b.addEventListener('click', () => radarView(b.dataset.v)));
-radarView(localStorage.getItem('mochiRadarView') === 'map' ? 'map' : 'scope');
-if (room) {
-  $('roomW').value = room.w; $('roomH').value = room.h;
-  const size = () => room.setSize($('roomW').value, $('roomH').value);
-  $('roomW').addEventListener('change', size); $('roomH').addEventListener('change', size);
-}
-$('radarScan').addEventListener('click', () => {
-  if (send('radar_scan')) toast('Mochi Lab đang tìm các Mochi trong Wi-Fi nhà (Mochi đang ngủ Wi-Fi có thể mất 1-2 phút)');
-});
-setInterval(() => {
-  if (state && state.lab && link && link.ready && !document.hidden) link.send('cmd', JSON.stringify({ cmd: 'radar' }));
-}, 45000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state && state.lab && link && link.ready) link.send('cmd', JSON.stringify({ cmd: 'radar' }));
-});
-$('radarCal').addEventListener('click', () => {
-  if (send('radar_cal')) toast('Ra khỏi phòng hoặc đứng yên: Mochi Lab học phòng trống 10 giây');
 });
 
 function send(cmd, extra) {
