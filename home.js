@@ -17,6 +17,8 @@ $('greet').textContent = h < 11 ? '☀️ Chào buổi sáng' : h < 14 ? '🍱 C
 
 const scr = new MochiScreen($('live'));
 const radar = window.MochiRadar ? new window.MochiRadar($('radarScope')) : null;
+const room = window.MochiRoomMap ? new window.MochiRoomMap($('roomMap')) : null;
+if (radar && room) radar.map = room;  // the round radar points where the room map puts the person
 
 // ---------- phone-style touch screen for a Mochi without a screen of its own (state.hl, phone.js) ----------
 const touch = window.MochiPhone ? window.MochiPhone.create({ box: $('touch'), screen: $('touch').parentElement, canvas: $('live'),
@@ -71,7 +73,7 @@ function connect(key) {
       try { state = JSON.parse(payload); scr.setState(state); touch.update(state); } catch (e) {}
       if (!askedScene && link.ready) { askedScene = true; link.send('cmd', JSON.stringify({ cmd: 'scene' })); }  // the screen, now
     } else if (leaf === 'radar') {
-      try { const r = JSON.parse(payload); if (radar) radar.feed(r); radarText(r); } catch (e) {}
+      try { const r = JSON.parse(payload); if (room) room.feed(r); if (radar) radar.feed(r); radarText(r); } catch (e) {}
     } else if (leaf === 'scene') {
       try { const sc = JSON.parse(payload); scr.setScene(sc); touch.scene(sc); music.scene(sc); sceneAt = Date.now(); } catch (e) {}
     }
@@ -86,8 +88,28 @@ function radarText(r) {
   if (r.pps < 5) { st.textContent = 'Chưa có sóng router'; st.className = 'rstate'; sub.textContent = 'Mochi Lab cần ở trong Wi-Fi nhà.'; return; }
   if (r.cal) { st.textContent = `Đang học phòng trống… ${r.cal}s`; st.className = 'rstate'; }
   else { st.textContent = r.p ? 'Có người cử động' : 'Phòng yên'; st.className = 'rstate' + (r.p ? ' p' : ''); }
-  sub.textContent = `${r.pps} gói/giây · mức ${r.s.toFixed(2)} / ngưỡng ${r.th.toFixed(2)}${r.ok ? '' : ' · chưa hiệu chỉnh'}`;
+  const nl = (r.l || []).length, nOn = (r.l || []).filter((l) => l.n >= 3).length;
+  sub.textContent = `${r.pps} gói/giây · mức ${r.s.toFixed(2)} / ngưỡng ${r.th.toFixed(2)}${r.ok ? '' : ' · chưa hiệu chỉnh'}` +
+    (nl ? ` · nghe ${nOn}/${nl} Mochi khác` : '');
+  $('radarWhere').textContent = room && room.estimate && !r.cal ? '📍 ' + room.describe() : '';
 }
+// tabs: the round radar or the room map (remembered)
+function radarView(v) {
+  document.querySelectorAll('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('radarCard').classList.toggle('map', v === 'map');
+  $('roomBox').hidden = v !== 'map';
+  try { localStorage.setItem('mochiRadarView', v); } catch (e) {}
+}
+document.querySelectorAll('.rtabs button').forEach((b) => b.addEventListener('click', () => radarView(b.dataset.v)));
+radarView(localStorage.getItem('mochiRadarView') === 'map' ? 'map' : 'scope');
+if (room) {
+  $('roomW').value = room.w; $('roomH').value = room.h;
+  const size = () => room.setSize($('roomW').value, $('roomH').value);
+  $('roomW').addEventListener('change', size); $('roomH').addEventListener('change', size);
+}
+$('radarScan').addEventListener('click', () => {
+  if (send('radar_scan')) toast('Mochi Lab đang tìm các Mochi trong Wi-Fi nhà (Mochi đang ngủ Wi-Fi có thể mất 1-2 phút)');
+});
 setInterval(() => {
   if (state && state.lab && link && link.ready && !document.hidden) link.send('cmd', JSON.stringify({ cmd: 'radar' }));
 }, 45000);

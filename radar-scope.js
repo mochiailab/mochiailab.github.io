@@ -4,6 +4,14 @@
 // from WHICH group of sub-carriers wobbles most (so the same movement keeps roughly the same place),
 // the distance from the centre from HOW much (stronger = nearer). Same drawing as the chip's own page.
 //   const r = new MochiRadar(canvas); r.feed(radarJson);
+// MochiRoomMap: the room seen from above. Mochi Lab also listens to the other Mochis (r.l: one
+// "link" each, the Mochi -> S3 path, plus router -> S3), so the user places Mochi Lab, the router
+// and each Mochi where they really stand, and a person shows up where the disturbed links point:
+// every cell gets the disturbance of each link weighted by how close it is to that link's line
+// (an ellipse around it, "radio tomography"), divided by how many links pass there (all of them
+// meet at Mochi Lab, so a plain sum would always peak there); the strongest cell, smoothed, is the
+// red dot. All links end at Mochi Lab, so the direction is better than the distance.
+//   const m = new MochiRoomMap(canvas); m.feed(radarJson); m.estimate -> {x, y, d, s} or null
 (function () {
 class MochiRadar {
   constructor(canvas) {
@@ -23,6 +31,8 @@ class MochiRadar {
   get fresh() { return this.r && Date.now() - this.at < 4000; }
   target() {  // [angle, radius 0..1, strength 0..1] of the strongest wobble, or null
     const r = this.r; if (!this.fresh || r.pps < 5 || r.cal || !(r.th > 0)) return null;
+    const e = this.map && this.map.estimate;  // a room map with links: its direction and distance
+    if (e) return [Math.atan2(e.y, e.x), Math.max(0.12, Math.min(0.92, e.d / this.map.maxD())), e.s];
     const k = r.s / r.th; if (k < 0.85) return null;
     let best = -1, bi = 0;
     for (let i = 0; i < 52; i++) { const v = this.diff[(i + 51) % 52] + this.diff[i] * 2 + this.diff[(i + 1) % 52]; if (v > best) { best = v; bi = i; } }
@@ -71,4 +81,182 @@ class MochiRadar {
   }
 }
 window.MochiRadar = MochiRadar;
+
+const KEY = 'mochiRoomMap';
+const DEF_POS = { s3: [0.5, 0.82], r: [0.1, 0.12] }, PEER_POS = [[0.9, 0.15], [0.5, 0.1], [0.08, 0.6], [0.92, 0.6]];
+class MochiRoomMap {
+  constructor(canvas, opts = {}) {
+    this.cv = canvas; this.g = canvas.getContext('2d'); this.opts = opts;
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    this.w = saved.w || 5; this.h = saved.h || 4;   // metres
+    this.pos = saved.pos || {}; this.names = saved.names || {};
+    this.r = null; this.at = 0; this.estimate = null; this.sm = null; this.heat = null; this.last = 0;
+    this.GX = 40; this.GY = 32;
+    this.drag = null;
+    canvas.addEventListener('pointerdown', (e) => this.down(e));
+    canvas.addEventListener('pointermove', (e) => this.move(e));
+    canvas.addEventListener('pointerup', (e) => this.up(e));
+    canvas.addEventListener('pointercancel', () => { this.drag = null; clearTimeout(this.lp); });
+    canvas.addEventListener('dblclick', (e) => { const n = this.hit(e); if (n) this.rename(n); });
+    const loop = (t) => { if (!document.hidden && canvas.offsetParent) this.draw(t); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ w: this.w, h: this.h, pos: this.pos, names: this.names })); } catch (e) {} }
+  setSize(w, h) { this.w = Math.max(1.5, Math.min(20, +w || 5)); this.h = Math.max(1.5, Math.min(20, +h || 4)); this.save(); }
+  maxD() { return Math.hypot(this.w, this.h) * 0.75; }
+  get fresh() { return this.r && Date.now() - this.at < 4000; }
+  feed(r) { this.r = r; this.at = Date.now(); this.solve(); }
+  nodes() {  // [{id, name, kind}] Mochi Lab, the router and every link Mochi
+    const out = [{ id: 's3', name: this.names.s3 || 'Mochi Lab', kind: 's3' }, { id: 'r', name: this.names.r || 'Router', kind: 'r' }];
+    ((this.r && this.r.l) || []).forEach((l) => out.push({ id: l.m, name: this.names[l.m] || 'Mochi …' + l.m.slice(2), kind: 'm', link: l }));
+    return out;
+  }
+  p(id) {
+    if (this.pos[id]) return this.pos[id];
+    const i = ((this.r && this.r.l) || []).findIndex((l) => l.m === id);
+    return (this.pos[id] = (DEF_POS[id] || PEER_POS[Math.max(0, i) % PEER_POS.length]).slice());
+  }
+  // links = [ratio, A, B] with ratio = score / threshold (1 = at the threshold)
+  links() {
+    const r = this.r; if (!r || r.cal) return [];
+    const out = [];
+    if (r.pps >= 5 && r.th > 0) out.push({ k: r.s / r.th, a: this.p('r'), b: this.p('s3'), id: 'r' });
+    (r.l || []).forEach((l) => { if (l.n >= 3 && l.th > 0) out.push({ k: l.s / l.th, a: this.p(l.m), b: this.p('s3'), id: l.m }); });
+    return out;
+  }
+  solve() {
+    const L = this.links(), W = this.w, H = this.h, GX = this.GX, GY = this.GY;
+    const heat = this.heat || (this.heat = new Float32Array(GX * GY));
+    let best = 0, bx = 0, by = 0, any = false;
+    for (const l of L) l.w = Math.max(0, l.k - 0.9);
+    for (const l of L) if (l.w > 0.15) any = true;
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+      const x = (i + 0.5) / GX * W, y = (j + 0.5) / GY * H;
+      let v = 0, cov = 0;
+      for (const l of L) {
+        const ax = l.a[0] * W, ay = l.a[1] * H, bx2 = l.b[0] * W, by2 = l.b[1] * H, len = Math.hypot(ax - bx2, ay - by2);
+        const ex = Math.hypot(x - ax, y - ay) + Math.hypot(x - bx2, y - by2) - len;  // extra path, m
+        const t = len > 0 ? Math.max(0, Math.min(1, ((x - ax) * (bx2 - ax) + (y - ay) * (by2 - ay)) / (len * len))) : 0.5;
+        const wt = Math.exp(-ex * ex / (2 * 0.35 * 0.35)) * (0.8 + 0.2 * Math.sin(Math.PI * t));  // (mid-link wins ties)
+        v += l.w * wt; cov += wt;
+      }
+      v = v / (cov + 0.3);
+      heat[j * GX + i] = heat[j * GX + i] * 0.5 + v * 0.5;
+      if (heat[j * GX + i] > best) { best = heat[j * GX + i]; bx = x; by = y; }
+    }
+    this.hmax = best;
+    if (!any || best < 0.12) { this.sm = this.sm && this.sm.t > Date.now() - 2500 ? this.sm : null; }
+    else if (!this.sm) this.sm = { x: bx, y: by, t: Date.now() };
+    else { this.sm.x += 0.35 * (bx - this.sm.x); this.sm.y += 0.35 * (by - this.sm.y); this.sm.t = Date.now(); }
+    const s3 = this.p('s3');
+    this.estimate = this.sm && this.fresh ? (() => {
+      const dx = this.sm.x - s3[0] * W, dy = this.sm.y - s3[1] * H;
+      return { x: dx, y: dy, d: Math.hypot(dx, dy), s: Math.min(1, best / 1.5) };
+    })() : null;
+    if (this.opts.onEstimate) this.opts.onEstimate(this.estimate, this);
+  }
+  // where something sits, for the text: "about 2.1 m from Mochi Lab, towards Loa Mochi"
+  describe() {
+    const e = this.estimate; if (!e) return '';
+    const s3 = this.p('s3'); let near = null, nd = 1e9;
+    for (const n of this.nodes()) {
+      if (n.id === 's3') continue;
+      const q = this.p(n.id), d = Math.hypot(q[0] * this.w - (s3[0] * this.w + e.x), q[1] * this.h - (s3[1] * this.h + e.y));
+      if (d < nd) { nd = d; near = n; }
+    }
+    return 'Cách Mochi Lab khoảng ' + e.d.toFixed(1) + ' m' + (near && nd < 1.6 ? ', gần ' + near.name : '');
+  }
+  frame() {  // room rectangle in canvas pixels, keeping the room's shape
+    const CW = this.cv.width, CH = this.cv.height, m = 34 * this.u;
+    const k = Math.min((CW - 2 * m) / this.w, (CH - 2 * m) / this.h);
+    return { k, x0: (CW - this.w * k) / 2, y0: (CH - this.h * k) / 2 };
+  }
+  xy(id) { const f = this.frame(), q = this.p(id); return [f.x0 + q[0] * this.w * f.k, f.y0 + q[1] * this.h * f.k]; }
+  evPos(e) { const b = this.cv.getBoundingClientRect(); return [(e.clientX - b.left) * this.cv.width / b.width, (e.clientY - b.top) * this.cv.height / b.height]; }
+  hit(e) {
+    const [x, y] = this.evPos(e);
+    let best = null, bd = 40 * this.u;
+    for (const n of this.nodes()) { const [nx, ny] = this.xy(n.id), d = Math.hypot(nx - x, ny - y); if (d < bd) { bd = d; best = n; } }
+    return best;
+  }
+  down(e) {
+    const n = this.hit(e); if (!n) return;
+    e.preventDefault(); this.cv.setPointerCapture(e.pointerId);
+    this.drag = { id: n.id, moved: false, x: e.clientX, y: e.clientY };
+    this.lp = setTimeout(() => { if (this.drag && !this.drag.moved) { this.drag = null; this.rename(n); } }, 650);
+  }
+  move(e) {
+    if (!this.drag) return;
+    if (Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 6) { this.drag.moved = true; clearTimeout(this.lp); }
+    if (!this.drag.moved) return;
+    const f = this.frame(), [x, y] = this.evPos(e);
+    this.pos[this.drag.id] = [Math.max(0, Math.min(1, (x - f.x0) / (this.w * f.k))), Math.max(0, Math.min(1, (y - f.y0) / (this.h * f.k)))];
+  }
+  up() { clearTimeout(this.lp); if (this.drag && this.drag.moved) { this.save(); this.solve(); } this.drag = null; }
+  rename(n) {
+    const v = prompt('Tên cho ' + n.name + ':', n.name);
+    if (v === null) return;
+    if (v.trim()) this.names[n.id] = v.trim().slice(0, 24); else delete this.names[n.id];
+    this.save();
+  }
+  // drawing units: bigger icons and text when the canvas is shown small (phones)
+  get u() { return Math.max(1, Math.min(2.2, this.cv.width / (this.cv.clientWidth || this.cv.width) * 0.75)); }
+  draw(now) {
+    const g = this.g, CW = this.cv.width, CH = this.cv.height, f = this.frame(), W = this.w, H = this.h, u = this.u;
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches || document.documentElement.dataset.theme === 'dark';
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH);
+    g.fillStyle = dark ? '#0f1a14' : '#f4fbf6'; g.strokeStyle = dark ? '#2f6b48' : '#8cc4a2'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(f.x0, f.y0, W * f.k, H * f.k, 14); g.fill(); g.stroke();
+    g.strokeStyle = dark ? '#1d3a2a' : '#dcefe3'; g.lineWidth = 1;
+    for (let m = 1; m < W; m++) { g.beginPath(); g.moveTo(f.x0 + m * f.k, f.y0); g.lineTo(f.x0 + m * f.k, f.y0 + H * f.k); g.stroke(); }
+    for (let m = 1; m < H; m++) { g.beginPath(); g.moveTo(f.x0, f.y0 + m * f.k); g.lineTo(f.x0 + W * f.k, f.y0 + m * f.k); g.stroke(); }
+    g.fillStyle = dark ? '#7fb898' : '#5b8a70'; g.font = `600 ${15 * u}px system-ui, sans-serif`; g.textAlign = 'center';
+    g.fillText(W.toFixed(1).replace('.0', '') + ' m', CW / 2, f.y0 + H * f.k + 22 * u);
+    g.save(); g.translate(f.x0 - 14 * u, CH / 2); g.rotate(-Math.PI / 2); g.fillText(H.toFixed(1).replace('.0', '') + ' m', 0, 0); g.restore();
+    const live = this.fresh;
+    // heat: where the disturbed links cross
+    if (live && this.heat && this.hmax > 0.12) {
+      const cw = W * f.k / this.GX, ch = H * f.k / this.GY;
+      for (let j = 0; j < this.GY; j++) for (let i = 0; i < this.GX; i++) {
+        const v = this.heat[j * this.GX + i] / Math.max(this.hmax, 1); if (v < 0.08) continue;
+        g.fillStyle = `rgba(255,70,70,${Math.min(0.42, v * 0.42)})`;
+        g.fillRect(f.x0 + i * cw, f.y0 + j * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+    // links
+    for (const l of live ? this.links() : []) {
+      const a = this.xy(l.id), b = this.xy('s3'), k = Math.max(0, Math.min(1, (l.k - 0.7) / 0.8));
+      g.strokeStyle = `rgb(${90 + 165 * k | 0},${200 - 140 * k | 0},${110 - 40 * k | 0})`; g.lineWidth = 3 + k * 5;
+      g.setLineDash(l.k >= 1 ? [] : [10, 8]);
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    }
+    g.setLineDash([]);
+    // the person
+    if (live && this.sm) {
+      const x = f.x0 + this.sm.x * f.k, y = f.y0 + this.sm.y * f.k, pulse = 0.5 + 0.5 * Math.sin(now / 180);
+      const glow = g.createRadialGradient(x, y, 0, x, y, 46);
+      glow.addColorStop(0, 'rgba(255,50,60,0.75)'); glow.addColorStop(1, 'rgba(255,50,60,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(x, y, 46, 0, 7); g.fill();
+      g.fillStyle = '#ff3b4a'; g.beginPath(); g.arc(x, y, 11 + pulse * 3, 0, 7); g.fill();
+      g.font = `${24 * u}px system-ui, sans-serif`; g.fillText('🚶', x, y - 22 * u);
+    }
+    // devices
+    for (const n of this.nodes()) {
+      const [x, y] = this.xy(n.id), off = n.link && n.link.n < 3;
+      g.fillStyle = n.kind === 's3' ? '#ff7eb6' : n.kind === 'r' ? '#6aa8ff' : '#ffc46b';
+      g.globalAlpha = off ? 0.45 : 1;
+      g.beginPath(); g.arc(x, y, 19 * u, 0, 7); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+      g.font = `${20 * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(n.kind === 's3' ? '📡' : n.kind === 'r' ? '🛜' : '🐣', x, y + 1);
+      g.textBaseline = 'alphabetic'; g.font = `600 ${15 * u}px system-ui, sans-serif`; g.fillStyle = dark ? '#e6f3ea' : '#24372c';
+      g.textAlign = x < CW * 0.2 ? 'left' : x > CW * 0.8 ? 'right' : 'center';  // keep names inside the canvas
+      g.fillText(n.name + (off ? ' (ngủ)' : ''), x + (g.textAlign === 'left' ? -19 * u : g.textAlign === 'right' ? 19 * u : 0), y + 38 * u);
+      g.textAlign = 'center';
+      g.globalAlpha = 1;
+    }
+    if (!live) { g.fillStyle = dark ? '#9bb' : '#678'; g.font = `600 ${18 * u}px system-ui, sans-serif`; g.fillText('Đang chờ sóng từ Mochi Lab…', CW / 2, f.y0 + 30); }
+  }
+}
+window.MochiRoomMap = MochiRoomMap;
 })();
