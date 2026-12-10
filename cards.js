@@ -17,6 +17,11 @@
       text: 'Màn 240×280 đặt dọc, mặt Mochi to hơn. Sơ đồ đấu dây và giao diện xem trước. Firmware đang chuẩn bị.',
       href: 'esp32-s3.html', go: 'Xem sơ đồ & giao diện ›',
     },
+    {
+      icon: '🧪', title: 'Mochi Lab S3 · mạch trần', status: 'ok', sub: 'ESP32-S3 N16R8 · không cần linh kiện',
+      text: 'Mochi ảo trên màn ảo ở điện thoại, game bắt bánh, radar phát hiện cử động bằng sóng Wi-Fi.',
+      href: 'mochi-lab-s3.html', go: 'Nạp ›',
+    },
   ];
   const FEATURES = [
     {

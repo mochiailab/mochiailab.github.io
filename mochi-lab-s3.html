@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mochi Lab S3 · Mochi AI Lab</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#fbf6f8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17132a">
+<meta name="apple-mobile-web-app-title" content="Mochi AI Lab">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="theme.js?v=20261270"></script>
+<link rel="stylesheet" href="site.css?v=20261303">
+<link rel="stylesheet" href="glass.css?v=20261303">
+<script type="module" src="vendor/esp-web-tools-10.0.1/install-button.js"></script>
+<style>
+.crumb { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+.crumb a { color: inherit; }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; }
+.steps span { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--surface); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+.steps b { color: var(--accent); margin-right: 4px; }
+.grid { display: grid; grid-template-columns: minmax(320px, 400px) 1fr; gap: 22px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 84px; }
+.label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.label .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 12px; letter-spacing: 0; }
+.btn { width: 100%; font: inherit; font-size: 17px; font-weight: 700; border: 0; border-radius: 14px; cursor: pointer;
+  padding: 15px 20px; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent2));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent); transition: transform .15s, filter .15s; }
+.btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+esp-web-install-button { display: block; }
+.fw { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.fw b { color: var(--text); }
+.warnbox { display: block; color: var(--warn); font-weight: 600; font-size: 14px; }
+ol { margin: 0; padding-left: 20px; }
+ol li { margin: 5px 0; }
+code { background: var(--code); border-radius: 6px; padding: 1px 6px; font-family: Consolas, monospace; font-size: 13px; }
+.hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.side a, .main a { color: var(--accent); font-weight: 600; }
+.main { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.show { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+.device { width: 200px; aspect-ratio: 240 / 280; padding: 10px; border-radius: 44px; background: linear-gradient(160deg, #f4eef8, #cfc6dc); box-shadow: 0 14px 30px #0003; }
+.device canvas { width: 100%; height: 100%; display: block; border-radius: 34px; }
+#scope { width: 200px; aspect-ratio: 1; border-radius: 50%; display: block; box-shadow: 0 0 0 2px #1f5a38, 0 0 26px #5ae67833; }
+.show h2 { margin: 0 0 6px; font-size: 20px; }
+.show p { margin: 6px 0; }
+.feat { margin: 8px 0 0; padding-left: 20px; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.note { padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.note b { display: block; margin-bottom: 4px; }
+@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } .side { position: static; } }
+@media (max-width: 620px) { .show { grid-template-columns: 1fr; justify-items: center; text-align: left; } }
+</style>
+</head>
+<body>
+<header data-active="firmware">
+  <span class="chip" id="envChip"><i></i><span id="envText">Đang kiểm tra trình duyệt…</span></span>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <p class="crumb"><a href="./">Trang chủ</a> › <a href="cai-dat.html#nap">Nạp firmware</a> › Mochi Lab S3</p>
+      <h1>Mochi Lab <b>S3</b> · chỉ cần mạch trần</h1>
+      <p>Không cần màn hay linh kiện: một mạch ESP32-S3 N16R8 thành Mochi ảo và radar Wi-Fi, xem trên điện thoại.</p>
+    </div>
+    <div class="steps"><span><b>1</b>Cắm mạch</span><span><b>2</b>Nạp firmware</span><span><b>3</b>Vào Wi-Fi Mochi-Lab</span><span><b>4</b>Mở trang</span></div>
+  </div>
+
+  <div class="grid">
+    <aside class="side">
+      <div class="panel">
+        <p class="label"><span class="n">1</span>Nạp firmware</p>
+        <esp-web-install-button manifest="manifest-lab.json">
+          <button slot="activate" class="btn">⚡ Nạp Mochi Lab S3</button>
+          <span slot="unsupported" class="warnbox">Trình duyệt này không nạp được: dùng Chrome hoặc Edge trên máy tính.</span>
+          <span slot="not-allowed" class="warnbox">Trang phải mở bằng link https (GitHub Pages) thì mới nạp được.</span>
+        </esp-web-install-button>
+        <div class="fw"><span>Phiên bản <b>10.12.2026 · bản 1</b></span><span>1,2 MB · ESP32-S3 N16R8</span></div>
+        <ol class="hint">
+          <li>Cắm mạch vào máy tính bằng cáp USB-C (cổng nào cũng được).</li>
+          <li>Bấm nút, chọn cổng của mạch (<b>USB JTAG/serial</b> hoặc <b>CH343 / CH340</b>), bấm <b>Connect</b> → <b>Install</b>.</li>
+          <li>Không kết nối được: giữ <b>BOOT</b>, nhấn <b>RST</b>, thả BOOT, rồi thử lại.</li>
+          <li>Nạp đè lên Mochi AI S3 sẽ thay Mochi AI. Muốn quay lại thì nạp lại Mochi AI.</li>
+        </ol>
+      </div>
+
+      <div class="panel">
+        <p class="label"><span class="n">2</span>Sau khi nạp</p>
+        <ol>
+          <li>Trên điện thoại, kết nối Wi-Fi <code>Mochi-Lab</code>, mật khẩu <code>mochilab</code>.</li>
+          <li>Mở <code>http://192.168.4.1</code>.</li>
+          <li>Vào tab <b>Cài đặt</b> → <b>Tìm Wi-Fi</b>, chọn Wi-Fi nhà, nhập mật khẩu để radar có sóng router.</li>
+          <li>Sau đó mở bằng Wi-Fi nhà: <code>http://mochi-lab.local</code> hoặc địa chỉ IP hiện ở tab Cài đặt.</li>
+          <li>Nên đổi mật khẩu Wi-Fi <code>Mochi-Lab</code> trong tab Cài đặt.</li>
+        </ol>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="panel show">
+        <div class="device"><canvas id="scr"></canvas></div>
+        <div>
+          <h2>🍡 Mochi sống trong chip</h2>
+          <p>Mochi được vẽ trên một màn ảo 1,69" ở trang web do chính mạch phát ra. Bốn chỉ số no bụng, vui vẻ, được chơi, năng lượng giảm dần theo giờ và được chip ghi nhớ kể cả khi tắt nguồn.</p>
+          <ul class="feat">
+            <li>Chạm màn để vuốt ve, chạm nhanh 3 lần để cù.</li>
+            <li>Cho ăn bánh mochi, trái cây, sữa; ru ngủ, đánh thức.</li>
+            <li>Game <b>Bắt bánh</b> 30 giây, có kỷ lục.</li>
+            <li>9 mặt đồng hồ, 6 màu thân, đèn RGB trên mạch đổi màu theo tâm trạng.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel show">
+        <canvas id="scope" width="400" height="400"></canvas>
+        <div>
+          <h2>📡 Radar bằng sóng Wi-Fi</h2>
+          <p>Mạch gửi khoảng 50 gói mỗi giây tới router và đọc trạng thái kênh sóng (CSI) trên 52 kênh con. Người cử động làm sóng xáo lên: màn ra-đa hiện chấm đỏ, Mochi giật mình chào "Ai vừa tới vậy?".</p>
+          <ul class="feat">
+            <li>Biểu đồ mức chuyển động và dải sóng 52 kênh theo thời gian.</li>
+            <li>Nút hiệu chỉnh khi phòng trống, thanh độ nhạy.</li>
+            <li>Chỉ biết "có cử động", không đo được khoảng cách hay hướng thật.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note"><b>Cần gì</b>Một mạch ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) và cáp USB-C. Không cần hàn hay đấu dây.</div>
+        <div class="note"><b>Đặt ở đâu</b>Đặt mạch và router ở hai đầu vùng muốn canh (3-6 m). Người đi qua khoảng giữa là radar bắt rõ nhất.</div>
+        <div class="note"><b>Riêng trong nhà</b>Trang chỉ mở được trong Wi-Fi nhà hoặc Wi-Fi Mochi-Lab. Không có gì gửi ra internet ngoài giờ từ máy chủ thời gian.</div>
+      </div>
+    </main>
+  </div>
+</div>
+<footer></footer>
+
+<script src="site.js?v=20261303"></script>
+<script src="stats.js?v=20261290"></script>
+<script src="mochi-screen.js?v=20261310"></script>
+<script>
+// a small preview: Mochi's faces in turn on the S3 screen, and the radar sweep with a few blips
+const scr = new MochiScreen(document.getElementById('scr'), { board: 's3' });
+const SHOW = [{ f: 1, b: 0 }, { f: 2, b: 0, sub: 'Hihi, nhột quá!' }, { f: 10, b: 2, sub: 'Bánh mochi! Ngon tuyệt!' }, { f: 6, b: 3, sub: 'Ai vừa tới vậy? Chào nha!' }, { f: 3, b: 0, sl: 1 }, { f: 0, b: 1, ck: 0 }];
+let si = 0;
+const next = () => { scr.setScene(Object.assign({ s: 0 }, SHOW[si++ % SHOW.length])); };
+next(); setInterval(next, 3000);
+
+const cv = document.getElementById('scope'), g = cv.getContext('2d'), W = cv.width, R = W / 2 - 4;
+let ang = 0, last = 0, blips = [];
+function sweep(now) {
+  requestAnimationFrame(sweep);
+  const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+  const prev = ang; ang = (ang + dt * Math.PI * 2 / 2.6) % (Math.PI * 2);
+  const moving = Math.sin(now / 4000) > 0;
+  g.setTransform(1, 0, 0, 1, W / 2, W / 2);
+  g.fillStyle = '#06110b'; g.fillRect(-W / 2, -W / 2, W, W);
+  g.strokeStyle = '#1f5a38'; g.lineWidth = 2;
+  for (const k of [0.25, 0.5, 0.75, 1]) { g.beginPath(); g.arc(0, 0, R * k, 0, 7); g.stroke(); }
+  g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, -R); g.lineTo(0, R); g.stroke();
+  for (let i = 0; i < 40; i++) {
+    const a1 = ang - i * 0.025;
+    g.fillStyle = moving ? `rgba(255,90,90,${0.28 * (1 - i / 40)})` : `rgba(90,230,120,${0.28 * (1 - i / 40)})`;
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, a1 - 0.026, a1); g.closePath(); g.fill();
+  }
+  g.strokeStyle = moving ? '#ff6a6a' : '#5ae678'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang) * R, Math.sin(ang) * R); g.stroke();
+  const target = 0.9 + Math.sin(now / 9000);
+  if (moving && ((target - prev + 7 * Math.PI) % (2 * Math.PI)) <= ((ang - prev + 2 * Math.PI) % (2 * Math.PI)))
+    for (let j = 0; j < 3; j++) blips.push({ a: target + (Math.random() - 0.5) * 0.35, r: 0.5 + (Math.random() - 0.5) * 0.15, t: now });
+  blips = blips.filter((b) => now - b.t < 2600);
+  for (const b of blips) {
+    const life = 1 - (now - b.t) / 2600, x = Math.cos(b.a) * R * b.r, y = Math.sin(b.a) * R * b.r, sz = 14;
+    const gl = g.createRadialGradient(x, y, 0, x, y, sz * 2.4);
+    gl.addColorStop(0, `rgba(255,60,60,${0.9 * life})`); gl.addColorStop(1, 'rgba(255,0,0,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, sz * 2.4, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,220,220,${life})`; g.beginPath(); g.arc(x, y, sz * 0.5, 0, 7); g.fill();
+  }
+  g.fillStyle = '#5ae678'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill();
+}
+requestAnimationFrame(sweep);
+
+const ok = 'serial' in navigator && window.isSecureContext;
+const chip = document.getElementById('envChip');
+chip.classList.toggle('bad', !ok);
+document.getElementById('envText').innerHTML = ok
+  ? 'Sẵn sàng nạp<span class="long"> · Web Serial</span>'
+  : 'Không nạp được<span class="long">: dùng Chrome hoặc Edge trên máy tính</span>';
+</script>
+</body>
+</html>
