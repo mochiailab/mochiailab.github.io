@@ -17,7 +17,19 @@ $('greet').textContent = h < 11 ? '☀️ Chào buổi sáng' : h < 14 ? '🍱 C
 
 const scr = new MochiScreen($('live'));
 const radar = window.MochiRadar ? new window.MochiRadar($('radarScope')) : null;
-const room = window.MochiRoomMap ? new window.MochiRoomMap($('roomMap')) : null;
+const room = window.MochiRoomMap ? new window.MochiRoomMap($('roomMap'), { onChange: (m) => roomPush(m) }) : null;
+// the room map's layout is kept on Mochi Lab (state.rm): every phone shows the same map
+let roomGot = '', roomTimer = 0;
+function roomPush(m) {  // a change made on this phone (drag, rename, room size) becomes the shared map
+  clearTimeout(roomTimer);
+  roomTimer = setTimeout(() => { roomTimer = 0; if (state && state.lab) send('room_map', { m }); }, 500);
+}
+function roomSync(st) {  // Mochi Lab's map wins once a Mochi has been placed on it (an empty one would wipe this phone's)
+  if (!room || roomTimer || !st.rm) return;
+  const placed = Object.keys(st.rm.pos || {}).length > 0 || Object.keys(st.rm.names || {}).length > 0;
+  const j = JSON.stringify(st.rm);
+  if (placed && j !== roomGot && room.load(st.rm)) { roomGot = j; $('roomW').value = room.w; $('roomH').value = room.h; }
+}
 if (radar && room) radar.map = room;  // the round radar points where the room map puts the person
 
 // ---------- phone-style touch screen for a Mochi without a screen of its own (state.hl, phone.js) ----------
@@ -38,7 +50,7 @@ function render() {
   const lab = !!(state && state.lab);  // Mochi Lab S3: a bare ESP32-S3 (virtual Mochi + Wi-Fi radar)
   document.body.classList.toggle('lab', lab);
   $('radarCard').hidden = !lab;
-  if (lab) alarmView(state);
+  if (lab) { alarmView(state); roomSync(state); }
   if (state) {
     $('qCall').classList.toggle('on', (state.call || 0) > 0);
     $('qTsnd').classList.toggle('on', state.tsnd !== 0);

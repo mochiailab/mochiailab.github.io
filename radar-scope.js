@@ -111,7 +111,21 @@ class MochiRoomMap {
     const loop = (t) => { if (!document.hidden && canvas.offsetParent) this.draw(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ w: this.w, h: this.h, pos: this.pos, names: this.names })); } catch (e) {} }
+  // The layout lives on Mochi Lab (state "rm", command room_map) so every phone shows the same map;
+  // localStorage only keeps it for the next page load. opts.onChange sends a change made here.
+  data() {
+    const pos = {};
+    for (const [k, v] of Object.entries(this.pos)) pos[k] = [Math.round(v[0] * 1000) / 1000, Math.round(v[1] * 1000) / 1000];
+    return { w: this.w, h: this.h, pos, names: this.names };
+  }
+  keep() { try { localStorage.setItem(KEY, JSON.stringify({ w: this.w, h: this.h, pos: this.pos, names: this.names })); } catch (e) {} }
+  save() { this.keep(); if (this.opts.onChange) this.opts.onChange(this.data()); }
+  load(m) {  // a layout from Mochi Lab; false while the user is dragging here
+    if (this.drag || !m || typeof m !== 'object') return false;
+    this.w = Math.max(1.5, Math.min(20, +m.w || 5)); this.h = Math.max(1.5, Math.min(20, +m.h || 4));
+    this.pos = m.pos && typeof m.pos === 'object' ? m.pos : {}; this.names = m.names && typeof m.names === 'object' ? m.names : {};
+    this.def = {}; this.keep(); this.solve(); return true;
+  }
   setSize(w, h) { this.w = Math.max(1.5, Math.min(20, +w || 5)); this.h = Math.max(1.5, Math.min(20, +h || 4)); this.save(); }
   maxD() { return Math.hypot(this.w, this.h) * 0.75; }
   get fresh() { return this.r && Date.now() - this.at < 4000; }
@@ -124,7 +138,9 @@ class MochiRoomMap {
   p(id) {
     if (this.pos[id]) return this.pos[id];
     const i = ((this.r && this.r.l) || []).findIndex((l) => l.m === id);
-    return (this.pos[id] = (DEF_POS[id] || PEER_POS[Math.max(0, i) % PEER_POS.length]).slice());
+    // defaults are not saved as "placed": a phone that never moved a Mochi must not share them
+    const d = this.def || (this.def = {});
+    return d[id] || (d[id] = (DEF_POS[id] || PEER_POS[Math.max(0, i) % PEER_POS.length]).slice());
   }
   // links = [ratio, A, B] with ratio = score / threshold (1 = at the threshold)
   links() {
