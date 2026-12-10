@@ -140,7 +140,7 @@ $('aend').addEventListener('change', () => { if (send('aend', { v: $('aend').che
 // Giao diện / Tính năng / Cài đặt also goes to the other remembered Mochis, each over its own sealed link.
 // The page still shows the active Mochi's state. Commands that only make sense for one Mochi stay with it.
 const ALL_KEY = 'mochiAll';
-const NOT_ALL = new Set(['wifi', 'update', 'reboot', 'scene', 'alarms', 'wifi_del', 'alarm_del', 'alarm_set']);
+const NOT_ALL = new Set(['btspk', 'bt', 'wifi', 'update', 'reboot', 'scene', 'alarms', 'wifi_del', 'alarm_del', 'alarm_set']);
 const allOn = () => localStorage.getItem(ALL_KEY) === '1' && window.MochiLink.list().length > 1;
 let others = [];  // [{k, l}]
 function openOthers() {
@@ -412,6 +412,11 @@ function syncName() {
 // ---------- the Bluetooth bridge (ESP32 dev board), through Mochi (state.bt; Mochi C3 bridge firmware) ----------
 // state.bt = { on: 0|1, dev: { n, m, c: connected }, scan: [{ n, m, r: rssi }], busy: 0|1 }
 function renderBt() {
+  const spk = document.getElementById('spkCard');
+  if (spk) {  // speaker per Mochi (firmware 2026.12.11-20+): 0 the board's amplifier, 1 the bridge
+    spk.hidden = !state || state.btspk === undefined;
+    if (!spk.hidden) $('btSpk').checked = state.btspk === 1;
+  }
   const card = document.getElementById('btCard');
   if (!card) return;
   const b = state && state.bt;
@@ -437,6 +442,11 @@ function btSend(op, m) {
   }
 }
 $('btOn').addEventListener('change', (e) => btSend(e.target.checked ? 'on' : 'off'));
+$('btSpk').addEventListener('change', (e) => {
+  const v = e.target.checked ? 1 : 0;
+  if (!confirm(v ? 'Cho Mochi phát tiếng qua cầu Bluetooth? Loa trên mạch sẽ im. Mochi khởi động lại.' : 'Cho Mochi phát tiếng ra loa trên mạch? Mochi khởi động lại.')) { e.target.checked = !v; return; }
+  if (send('btspk', { v })) toast('Mochi đang khởi động lại với loa mới…');
+});
 $('btScan').addEventListener('click', () => btSend('scan'));
 for (const id of ['btDev', 'btList']) {
   $(id).addEventListener('click', (e) => {
