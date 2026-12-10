@@ -40,7 +40,8 @@ function render() {
   const mood = p && p.on === 1 ? (MOODS[p.m] || MOODS[0])[0] : '';
   if (window.MochiSite) window.MochiSite.status(online, mood);
   $('who').textContent = 'Mochi của bạn · ' + (online === true ? 'đang trực tuyến' : online === false ? 'đang tắt' : 'đang kết nối…');
-  document.querySelectorAll('.q[data-cmd]').forEach((b) => { b.disabled = !(link && link.ready && online); });
+  document.querySelectorAll('.q[data-cmd], .needlink, .mchips button').forEach((b) => { b.disabled = !(link && link.ready && online); });
+  music.state(state);
   renderLive();
 }
 
@@ -66,7 +67,7 @@ function connect(key) {
       try { state = JSON.parse(payload); scr.setState(state); touch.update(state); } catch (e) {}
       if (!askedScene && link.ready) { askedScene = true; link.send('cmd', JSON.stringify({ cmd: 'scene' })); }  // the screen, now
     } else if (leaf === 'scene') {
-      try { const sc = JSON.parse(payload); scr.setScene(sc); touch.scene(sc); sceneAt = Date.now(); } catch (e) {}
+      try { const sc = JSON.parse(payload); scr.setScene(sc); touch.scene(sc); music.scene(sc); sceneAt = Date.now(); } catch (e) {}
     }
     render();
   }, (st) => { if (st !== 'ready') { online = null; render(); } });
@@ -91,6 +92,67 @@ $('qTsnd').addEventListener('click', () => {
   const on = !$('qTsnd').classList.contains('on');
   if (send('tsnd', { v: on ? 1 : 0 })) { $('qTsnd').classList.toggle('on', on); toast(on ? 'Đã bật tiếng khi chạm' : 'Đã tắt tiếng khi chạm'); }
 });
+
+// ---------- music: Mochi's "play" command ({q: song, "" = stop; u: music server}) ----------
+// The song plays on the speaker (through the Wi-Fi bridge when there is one); the screen's music
+// mode (scene.mu) says whether a song is playing. Recent songs and the server are shared with phone.js.
+const music = (function () {
+  const IDEAS = ['Nhạc lofi thư giãn', 'Nhạc piano nhẹ nhàng', 'Nhạc Trịnh', 'Nhạc trẻ hay nhất', 'Nhạc không lời ngủ ngon'];
+  const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let song = '', askedAt = 0, playing = false, volAt = 0;
+  function draw() {
+    const finding = !playing && song && Date.now() - askedAt < 30000;
+    $('mNow').classList.toggle('playing', playing);
+    $('mTag').textContent = playing ? 'Đang phát' : finding ? 'Đang tìm bài…' : 'Chưa phát';
+    $('mSong').textContent = playing ? (song || 'Nhạc trên Mochi') : finding ? song : 'Gõ tên bài hoặc chọn bài bên dưới';
+  }
+  function chips() {
+    const recent = get('mochiMusicRecent', []).slice(0, 4);
+    const list = recent.map((t) => [t, 1]).concat(IDEAS.filter((t) => !recent.includes(t)).map((t) => [t, 0])).slice(0, 8);
+    $('mChips').innerHTML = '';
+    list.forEach(([t, r]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (r) b.className = 'r';
+      b.disabled = !(link && link.ready && online);
+      b.addEventListener('click', () => play(t));
+      $('mChips').appendChild(b);
+    });
+  }
+  function play(q) {
+    q = (q || '').trim();
+    if (!q) { toast('Gõ tên bài hát trước đã'); return; }
+    const server = get('mochiMusicServer', '');
+    // "yt:": the music server plays the first YouTube video for the topic (like a YouTube search)
+    if (!send('play', Object.assign({ q: 'yt:' + q }, server ? { u: server } : {}))) return;
+    song = q; askedAt = Date.now(); playing = false;
+    set('mochiMusicRecent', [q].concat(get('mochiMusicRecent', []).filter((x) => x !== q)).slice(0, 8));
+    toast('Mochi tìm bài: ' + q + ' 🎵');
+    $('mQ').value = ''; chips(); draw();
+  }
+  $('mForm').addEventListener('submit', (e) => { e.preventDefault(); play($('mQ').value); });
+  $('mStop').addEventListener('click', () => {
+    if (!send('play', { q: '' })) return;
+    song = ''; askedAt = 0; playing = false; draw(); toast('Đã dừng nhạc ⏹');
+  });
+  const vol = $('mVol');
+  vol.addEventListener('input', () => { $('mVolV').textContent = vol.value + '%'; volAt = Date.now(); });
+  vol.addEventListener('change', () => { volAt = Date.now(); if (send('volume', { v: +vol.value })) toast('Âm lượng ' + vol.value + '%'); });
+  setInterval(draw, 5000);
+  chips(); draw();
+  return {
+    scene(sc) {
+      const now = !!(sc && sc.mu);
+      if (now === playing) return;
+      playing = now;
+      if (!now && Date.now() - askedAt > 30000) song = '';  // the song ended or was stopped on Mochi
+      draw();
+    },
+    state(st) {
+      if (!st || typeof st.volume !== 'number' || Date.now() - volAt < 3000) return;  // not while dragging
+      vol.value = st.volume; $('mVolV').textContent = st.volume + '%';
+    },
+  };
+})();
 
 // palette commands that act on Mochi
 if (window.MochiSite) window.MochiSite.addCommands([

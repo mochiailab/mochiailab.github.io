@@ -182,7 +182,7 @@ function create({ box, screen, canvas, send, toast }) {
   function play(q) {
     if (!q) { toast('Nhập tên bài hát trước đã'); return; }
     const server = store.get('mochiMusicServer', '');
-    if (!send('play', Object.assign({ q }, server ? { u: server } : {}))) return;
+    if (!send('play', Object.assign({ q: 'yt:' + q }, server ? { u: server } : {}))) return;  // first YouTube video for the topic
     toast('Mochi tìm bài: ' + q + ' 🎵');
     setNow(q, true);
     const recent = [q].concat(store.get('mochiMusicRecent', []).filter((x) => x !== q)).slice(0, 8);
