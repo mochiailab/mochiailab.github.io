@@ -32,6 +32,8 @@ function toast(t) {
 const pcKey = (k) => k.split('').reverse().join('');
 const ready = (p) => !!(p && p.link && p.link.ready && p.online);
 const holds = (p) => ready(p) && !!(p.st && p.st.conn);
+// the board's Bluetooth switch (firmware with "bt" in its state); off: the Voombox is free for the PC
+const btOff = (p) => ready(p) && !!p.st && p.st.bt === 0;
 
 // the player picked, else the one that has the Voombox, else the board
 function current() {
@@ -41,13 +43,19 @@ function current() {
 
 function drawSrc() {
   const c = current();
-  document.querySelectorAll('#vbSrc button').forEach((b) => {
+  document.querySelectorAll('#vbSrc button[data-s]').forEach((b) => {
     const p = P[b.dataset.s];
     b.classList.toggle('on', b.dataset.s === c);
     b.querySelector('i').className = !ready(p) ? 'off' : holds(p) ? 'ok' : 'idle';
     b.title = !ready(p) ? (p && p.heard ? 'Đang tắt' : 'Chưa thấy trả lời')
-      : holds(p) ? 'Đang giữ Voombox' : 'Bật, chưa nối Bluetooth với Voombox';
+      : holds(p) ? 'Đang giữ Voombox' : btOff(p) ? 'Bluetooth của mạch đang tắt' : 'Bật, chưa nối Bluetooth với Voombox';
   });
+  const e = P.esp, bt = $('vbBt');
+  bt.hidden = !(ready(e) && e.st && 'bt' in e.st);
+  if (!bt.hidden) {
+    bt.textContent = btOff(e) ? '⚪ Bật Bluetooth mạch' : '🔵 Tắt Bluetooth mạch';
+    bt.title = btOff(e) ? 'Mạch nối lại Voombox' : 'Mạch nhả Voombox để máy tính nối vào';
+  }
 }
 
 function draw() {
@@ -61,7 +69,10 @@ function draw() {
     : !p.link.connected ? 'Đang kết nối máy chủ…'
     : !ok ? 'Đang chờ ' + LOW[c] + ' trả lời…'
     : st && st.conn ? 'Voombox đang nối với ' + LOW[c]
+    : c === 'esp' && btOff(p) ? 'Bluetooth của mạch đang tắt: bấm "Bật Bluetooth mạch" để loa nối lại'
+    : c === 'pc' && holds(other) && 'bt' in other.st ? 'Voombox đang nối với mạch ESP32: bấm "Tắt Bluetooth mạch", rồi nối Voombox trong Bluetooth của máy tính'
     : holds(other) ? 'Voombox đang nối với ' + LOW[c === 'esp' ? 'pc' : 'esp'] + ': chuyển Bluetooth sang ' + LOW[c] + ' để nghe'
+    : c === 'pc' && btOff(other) ? 'Loa đang rảnh: trên máy tính vào Bluetooth → Voombox-outdoor → Kết nối'
     : 'Voombox chưa nối Bluetooth với ' + LOW[c];
   document.querySelectorAll('.vbneed, #vbChips button').forEach((b) => { b.disabled = !ok; });
   const playing = !!(st && st.mu);
@@ -215,9 +226,17 @@ $('vbForget').addEventListener('click', () => {
   if (!confirm('Bỏ mã Loa Voombox khỏi trình duyệt này?')) return;
   closeAll(); set(KEY, null); show(false);
 });
-document.querySelectorAll('#vbSrc button').forEach((b) => b.addEventListener('click', () => {
+document.querySelectorAll('#vbSrc button[data-s]').forEach((b) => b.addEventListener('click', () => {
   src = b.dataset.s; set(SRC, src); hist = []; cur = -1; draw();
 }));
+$('vbBt').addEventListener('click', () => {
+  const e = P.esp;
+  if (!ready(e)) { toast(NAMES.esp + ' chưa sẵn sàng'); return; }
+  const on = btOff(e);
+  if (!on && e.st.mu && !confirm('Mạch đang phát nhạc. Tắt Bluetooth sẽ dừng nhạc, tiếp tục?')) return;
+  e.link.send('cmd', JSON.stringify({ cmd: 'bt', v: on ? 1 : 0 }));
+  toast(on ? 'Đang bật Bluetooth mạch, loa sẽ tự nối lại' : 'Đã tắt Bluetooth mạch: loa rảnh cho máy tính');
+});
 $('vbForm').addEventListener('submit', (e) => { e.preventDefault(); play($('vbQ').value); });
 $('vbFind').addEventListener('click', () => search($('vbQ').value));
 $('vbPrev').addEventListener('click', prev);

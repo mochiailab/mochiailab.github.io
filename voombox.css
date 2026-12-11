@@ -22,3 +22,6 @@
 .vbres button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vbres button small { color: var(--muted); flex: none; }
 .vbres button:hover { border-color: transparent; box-shadow: 0 0 0 2px var(--accent, #c86dd7) inset; }
+/* the board's Bluetooth switch: off leaves the Voombox free for the PC */
+#vbSrc .vbbt{margin-left:auto;font-size:12px;opacity:.85}
+#vbSrc .vbbt[hidden]{display:none}
