@@ -4,7 +4,7 @@
 // the sealed link of mochi-link.js:
 //   state  {"sid","type":"speaker","nm","vol","mute","conn","mu","song","title"}
 //   cmd    play {q: "yt:<topic>" (random among the first results) | "ytid:<video id>"}, stop, volume {v},
-//          mute {v}, search {q} (answer on the "scene" leaf: {"q","res":[{"id","t","d"}]})
+//          mute {v}, search {q}, pause / resume (state: vid, pos s, pz paused; older players have none) (answer on the "scene" leaf: {"q","res":[{"id","t","d"}]})
 //   hello  plain: asks the player for its state now (the broker does not keep it reliably)
 // "Phát từ" picks the player that gets the commands (localStorage mochiLoaSrc); the Voombox's
 // Bluetooth has to be connected to that player for it to be heard.
@@ -18,6 +18,9 @@ const LOW = { esp: 'mạch ESP32', pc: 'máy tính' };
 if (!ML || !$('vbCard')) return;
 const P = {};  // esp / pc -> {link, online, st, heard, brokerAt}
 let src = null, volAt = 0, askedAt = 0, asked = '', topic = '', searching = '';
+// like a music player: songs played (by video id) with a cursor, so ⏮ / ⏭ walk back and forth;
+// list = the last search results (⏭ goes on down the list), else ⏭ = another song on the topic
+let hist = [], cur = -1, list = [], posAt = 0;
 
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const set = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
@@ -63,14 +66,61 @@ function draw() {
   document.querySelectorAll('.vbneed, #vbChips button').forEach((b) => { b.disabled = !ok; });
   const playing = !!(st && st.mu);
   const finding = !playing && asked && Date.now() - askedAt < 30000;
+  const paused = !playing && !!(st && st.pz);
   $('vbNow').classList.toggle('playing', playing);
-  $('vbTag').textContent = playing ? 'Đang phát' : finding ? 'Đang tìm bài…' : 'Chưa phát';
-  $('vbSong').textContent = playing ? (st.title || st.song || 'Nhạc') : finding ? asked : 'Gõ chủ đề hoặc chọn bên dưới';
+  $('vbTag').textContent = playing ? 'Đang phát' + (st.vid ? ' · ' + clock(pos(st)) : '') : paused ? 'Tạm dừng · ' + clock(st.pos || 0)
+    : finding ? 'Đang tìm bài…' : 'Chưa phát';
+  $('vbSong').textContent = playing || paused ? (st.title || st.song || 'Nhạc') : finding ? asked : 'Gõ chủ đề hoặc chọn bên dưới';
+  $('vbPlay').textContent = playing ? '⏸' : '▶';
+  $('vbPlay').title = playing ? (st.vid ? 'Tạm dừng' : 'Dừng') : paused ? 'Tiếp tục' : 'Phát';
+  if (ok) {
+    $('vbPrev').disabled = !(cur > 0 || (playing && st.vid && pos(st) > 8));
+    $('vbNext').disabled = !(hist[cur + 1] || nextInList() || topic);
+    $('vbPlay').disabled = !(playing || paused || topic);
+  }
   if (st && typeof st.vol === 'number' && st.vol >= 0 && Date.now() - volAt > 3000) {
     $('vbVol').value = st.vol; $('vbVolV').textContent = st.vol + '%';
   }
   $('vbMute').classList.toggle('on', !!(st && st.mute));
-  $('vbNext').hidden = !(playing && topic);
+}
+const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+// seconds into the song now: the player's pos plus the time since that state came
+const pos = (st) => (st.pos || 0) + (st.mu ? Math.max(0, (Date.now() - posAt) / 1000) : 0);
+setInterval(() => { const c = P[current()]; if (c && c.st && c.st.mu && c.st.vid) draw(); }, 1000);
+
+// a new song in the player's state: the history follows it (as a browser's back / forward)
+function track(st) {
+  const v = st && (st.mu || st.pz) ? st.vid : '';
+  if (!v) return;
+  const t = st.title || st.song || '';
+  if (hist[cur] && hist[cur].id === v) { hist[cur].t = t || hist[cur].t; return; }
+  if (hist[cur - 1] && hist[cur - 1].id === v) { cur--; return; }
+  if (hist[cur + 1] && hist[cur + 1].id === v) { cur++; return; }
+  hist = hist.slice(Math.max(0, cur - 18), cur + 1).concat({ id: v, t });
+  cur = hist.length - 1;
+}
+function nextInList() {
+  const v = hist[cur] && hist[cur].id, i = list.findIndex((x) => x.id === v);
+  return i >= 0 ? list[i + 1] : null;
+}
+function prev() {
+  const c = P[current()], st = c && c.st;
+  if (st && st.mu && st.vid && pos(st) > 8) { playVideo(st.vid, st.title || ''); return; }  // back to its start
+  const h = hist[cur - 1];
+  if (h) playVideo(h.id, h.t);
+}
+function next() {
+  const h = hist[cur + 1] || nextInList();
+  if (h) playVideo(h.id, h.t);
+  else if (topic) play(topic);
+}
+function playPause() {
+  const c = P[current()], st = c && c.st;
+  if (st && st.mu) {
+    if (st.vid) { if (send('pause')) toast('Tạm dừng ⏸'); }  // the player remembers where it was
+    else if (send('stop')) { asked = ''; toast('Đã dừng nhạc'); }  // older player: no pause
+  } else if (st && st.pz) { if (send('resume')) { asked = st.title || ''; askedAt = Date.now(); toast('Tiếp tục ▶'); } }
+  else if (topic) play(topic);
 }
 
 function chips() {
@@ -92,7 +142,7 @@ function play(q) {
   q = (q || '').trim();
   if (!q) { toast('Gõ chủ đề trước đã'); return; }
   if (!send('play', { q: 'yt:' + q })) return;
-  asked = q; askedAt = Date.now(); topic = q;
+  asked = q; askedAt = Date.now(); topic = q; list = [];
   $('vbQ').value = ''; $('vbRes').hidden = true; toast('Đang tìm: ' + q + ' 🎵'); draw();
 }
 // one video from the list
@@ -117,6 +167,7 @@ function search(q) {
 const mmss = (d) => d >= 3600 ? Math.floor(d / 3600) + ' giờ ' + Math.round(d % 3600 / 60) + ' ph' : Math.round(d / 60) + ' phút';
 function results(r) {
   searching = ''; clearTimeout(search.t);
+  list = r.res.filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || '')).map((v) => ({ id: v.id, t: v.t || '' }));
   const box = $('vbRes'); box.hidden = false; box.innerHTML = '';
   if (!r.res.length) { box.innerHTML = '<div class="vbhint">Không thấy bài nào cho "' + String(r.q || '').replace(/[<&"]/g, '') + '".</div>'; return; }
   r.res.forEach((v) => {
@@ -135,7 +186,7 @@ function open1(name, key) {
   p.link = new ML.Link(key, (leaf, payload) => {
     p.heard = true;
     if (leaf === 'status') p.online = payload === 'online';
-    else if (leaf === 'state') { try { p.st = JSON.parse(payload); p.online = true; } catch (e) {} }
+    else if (leaf === 'state') { try { p.st = JSON.parse(payload); p.online = true; if (P[current()] === p) { posAt = Date.now(); track(p.st); } } catch (e) {} }
     else if (leaf === 'scene' && P[current()] === p) { try { const r = JSON.parse(payload); if (Array.isArray(r.res)) results(r); } catch (e) {} }
     draw();
   }, (state) => {
@@ -165,11 +216,13 @@ $('vbForget').addEventListener('click', () => {
   closeAll(); set(KEY, null); show(false);
 });
 document.querySelectorAll('#vbSrc button').forEach((b) => b.addEventListener('click', () => {
-  src = b.dataset.s; set(SRC, src); draw();
+  src = b.dataset.s; set(SRC, src); hist = []; cur = -1; draw();
 }));
 $('vbForm').addEventListener('submit', (e) => { e.preventDefault(); play($('vbQ').value); });
 $('vbFind').addEventListener('click', () => search($('vbQ').value));
-$('vbNext').addEventListener('click', () => { if (topic) play(topic); });
+$('vbPrev').addEventListener('click', prev);
+$('vbPlay').addEventListener('click', playPause);
+$('vbNext').addEventListener('click', next);
 $('vbStop').addEventListener('click', () => { if (send('stop')) { asked = ''; toast('Đã dừng nhạc ⏹'); } });
 const vol = $('vbVol');
 vol.addEventListener('input', () => { $('vbVolV').textContent = vol.value + '%'; volAt = Date.now(); });

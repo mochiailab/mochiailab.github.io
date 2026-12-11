@@ -12,7 +12,10 @@
 .vbsrc button.on { border-color: transparent; background: var(--grad); color: #fff; }
 .vbsrc i { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
 .vbsrc i.ok { background: #2ecc71; } .vbsrc i.idle { background: #f5b041; }
-#vbNext { margin-right: 6px; }
+.vbctl { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 12px 0 2px; }
+.vbctl button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-solid); color: var(--text); font-size: 19px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.vbctl button.vbbig { width: 60px; height: 60px; font-size: 24px; border-color: transparent; background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(200, 109, 215, .35); }
+.vbctl button:disabled { opacity: .4; cursor: default; box-shadow: none; }
 .vbres { display: grid; gap: 6px; margin-top: 10px; }
 .vbres .vbhint { color: var(--muted); font-size: 13px; padding: 4px 2px; }
 .vbres button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface-solid); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
