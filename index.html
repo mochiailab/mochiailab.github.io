@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="site.css?v=20261303">
 <link rel="stylesheet" href="glass.css?v=20261303">
 <link rel="stylesheet" href="home.css?v=20261350">
+<link rel="stylesheet" href="voombox.css?v=20261341">
 <link rel="stylesheet" href="phone.css?v=20261321">
 </head>
 <body>
@@ -133,6 +134,27 @@
       <p class="rnote">Kéo 📡 Mochi Lab, 🛜 router và từng 🐣 Mochi tới đúng chỗ đặt thật trong phòng (chạm giữ hoặc bấm đúp để đổi tên). Mỗi Mochi là một đường sóng tới Mochi Lab; người đứng gần đường nào thì đường đó sáng đỏ, chấm đỏ là chỗ đoán được. Mọi đường đều về Mochi Lab nên hướng đúng hơn khoảng cách (sai cỡ 1-2 m). Nhớ "Hiệu chỉnh" khi phòng trống.</p>
     </div>
   </div>
+  <!-- Loa Voombox (voombox.js): the Bluetooth speaker paired with a PC running mochi_loa, its own key -->
+  <div class="label needkey">Loa Voombox</div>
+  <div class="card needkey vbcard" id="vbCard">
+    <div id="vbSetup" hidden>
+      <p class="vbnote">🔊 Điều khiển loa Voombox qua máy tính hoặc mạch ESP32. Nhập mã của bên phát (12 ký tự): máy tính trong file <b>MA_LOA.txt</b>, mạch ESP32 gõ lệnh <b>loakey</b> qua cổng USB.</p>
+      <div class="mform"><input id="vbKey" maxlength="14" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters"><button class="btn primary" id="vbSave" type="button">Lưu</button></div>
+      <button class="btn ghost" id="vbCancel" type="button" hidden>Huỷ</button>
+    </div>
+    <div id="vbMain" hidden>
+      <div class="vbhead"><span class="vbic">🔊</span><div><b id="vbName">Loa Voombox</b><small id="vbSub">Đang kết nối…</small></div><button class="btn ghost" id="vbAdd" type="button">＋ Loa</button><button class="btn ghost" id="vbForget" type="button">Bỏ</button></div>
+      <div class="vbspk" id="vbSpk"></div>
+      <div class="music">
+        <div class="mnow" id="vbNow"><span class="mdisc">🎵</span><div><small id="vbTag">Chưa phát</small><b id="vbSong">Gõ chủ đề hoặc chọn bên dưới</b></div>
+          <button class="mstop vbneed" id="vbStop" type="button">⏹ Dừng nhạc</button></div>
+        <form class="mform" id="vbForm"><input id="vbQ" maxlength="80" placeholder="Tìm như YouTube: bài hát, ca sĩ, chủ đề…" autocomplete="off"><button class="btn primary vbneed">▶ Phát</button></form>
+        <div class="mchips" id="vbChips"></div>
+        <div class="mvol"><span>🔊</span><input type="range" class="vbneed" id="vbVol" min="0" max="100" step="5" aria-label="Âm lượng Voombox"><b id="vbVolV">–</b></div>
+        <div class="qrow"><div>Tắt tiếng Voombox</div><button class="gtoggle vbneed" id="vbMute" type="button" aria-label="Tắt tiếng Voombox"></button></div>
+      </div>
+    </div>
+  </div>
   <!-- without a key (theme.js: html[data-key="0"]) the home page is a showcase -->
   <div class="label intro devonly">Mochi làm được gì</div>
   <div class="feats intro devonly">
@@ -165,5 +187,6 @@
 <script src="phone.js?v=20261331"></script>
 <script src="radar-scope.js?v=20261353"></script>
 <script src="home.js?v=20261353"></script>
+<script src="voombox.js?v=20261341"></script>
 </body>
 </html>
