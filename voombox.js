@@ -1,19 +1,23 @@
-// Mochi AI Lab: the "Loa Voombox" card on the home page. The Bluetooth speaker is played by whichever
-// player holds it now: a PC running mochi_loa (mochi_loa/mochi_loa.py) or the ESP32 bridge board
-// (bt_wifi_bridge_a2dp, loa_remote.cc). Each joins the broker like a Mochi with its own 12-letter key
-// (localStorage mochiLoaKeys, a JSON array) and the same sealed link (mochi-link.js).
+// Mochi AI Lab: the "Loa Voombox" card on the home page. One code (localStorage mochiLoaKey): the
+// ESP32 bridge board's key (bt_wifi_bridge_a2dp, loa_remote.cc). The PC player (mochi_loa/mochi_loa.py)
+// joins with the same code backwards (pcKey), so the card reaches both from the one code. Each speaks
+// the sealed link of mochi-link.js:
 //   state  {"sid","type":"speaker","nm","vol","mute","conn","mu","song","title"}
-//   cmd    play {q} (first YouTube video for the topic), stop, volume {v}, mute {v}
+//   cmd    play {q: "yt:<topic>" (random among the first results) | "ytid:<video id>"}, stop, volume {v},
+//          mute {v}, search {q} (answer on the "scene" leaf: {"q","res":[{"id","t","d"}]})
 //   hello  plain: asks the player for its state now (the broker does not keep it reliably)
-// Commands go to the player the Voombox is connected to; if none is, to the one picked last.
+// "Phát từ" picks the player that gets the commands (localStorage mochiLoaSrc); the Voombox's
+// Bluetooth has to be connected to that player for it to be heard.
 (function () {
 const $ = (id) => document.getElementById(id);
 const ML = window.MochiLink;
-const KEYS = 'mochiLoaKeys', OLD_KEY = 'mochiLoaKey', PICK = 'mochiLoaPick';
+const KEY = 'mochiLoaKey', SRC = 'mochiLoaSrc';
 const IDEAS = ['Nhạc lofi thư giãn', 'Nhạc piano nhẹ nhàng', 'Nhạc Trịnh', 'Nhạc trẻ hay nhất', 'Nhạc không lời ngủ ngon'];
+const NAMES = { esp: 'Mạch ESP32', pc: 'Máy tính' };
+const LOW = { esp: 'mạch ESP32', pc: 'máy tính' };
 if (!ML || !$('vbCard')) return;
-const spk = [];  // {key, link, online, st}
-let pick = 0, volAt = 0, askedAt = 0, asked = '';
+const P = {};  // esp / pc -> {link, online, st, heard, brokerAt}
+let src = null, volAt = 0, askedAt = 0, asked = '', topic = '', searching = '';
 
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const set = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
@@ -22,41 +26,40 @@ function toast(t) {
   el.textContent = t; el.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000);
 }
-const ready = (s) => !!(s && s.link && s.link.ready && s.online);
-const label = (s, i) => (s.st && s.st.nm) || 'Loa ' + (i + 1);
-function saveKeys() { set(KEYS, JSON.stringify(spk.map((s) => s.key))); }
+const pcKey = (k) => k.split('').reverse().join('');
+const ready = (p) => !!(p && p.link && p.link.ready && p.online);
+const holds = (p) => ready(p) && !!(p.st && p.st.conn);
 
-// the player that has the Voombox, else the one picked
-function active() {
-  const i = spk.findIndex((s) => ready(s) && s.st && s.st.conn);
-  if (i >= 0) return i;
-  return Math.min(pick, spk.length - 1);
+// the player picked, else the one that has the Voombox, else the board
+function current() {
+  if (src && P[src]) return src;
+  return holds(P.pc) && !holds(P.esp) ? 'pc' : 'esp';
 }
 
-function drawList() {
-  const box = $('vbSpk'); box.innerHTML = '';
-  if (spk.length < 2) return;
-  const a = active();
-  spk.forEach((s, i) => {
-    const b = document.createElement('button'); b.type = 'button';
-    b.className = 'vbchip' + (i === a ? ' on' : '');
-    const dot = !ready(s) ? 'off' : s.st && s.st.conn ? 'ok' : 'idle';
-    const d = document.createElement('i'); d.className = dot; b.appendChild(d);
-    b.appendChild(document.createTextNode(label(s, i)));
-    b.title = !ready(s) ? 'Đang tắt' : s.st && s.st.conn ? 'Đang giữ Voombox' : 'Bật, chưa nối Voombox';
-    b.addEventListener('click', () => { pick = i; set(PICK, String(i)); draw(); });
-    box.appendChild(b);
+function drawSrc() {
+  const c = current();
+  document.querySelectorAll('#vbSrc button').forEach((b) => {
+    const p = P[b.dataset.s];
+    b.classList.toggle('on', b.dataset.s === c);
+    b.querySelector('i').className = !ready(p) ? 'off' : holds(p) ? 'ok' : 'idle';
+    b.title = !ready(p) ? (p && p.heard ? 'Đang tắt' : 'Chưa thấy trả lời')
+      : holds(p) ? 'Đang giữ Voombox' : 'Bật, chưa nối Bluetooth với Voombox';
   });
 }
 
 function draw() {
-  if (!spk.length) return;
-  drawList();
-  const a = active(), s = spk[a], st = s.st, ok = ready(s);
-  $('vbName').textContent = label(s, a);
-  $('vbSub').textContent = s.online === false ? 'Đang tắt'
-    : !ok ? 'Đang kết nối…'
-    : st && st.conn ? 'Đang giữ loa Voombox' : 'Chưa nối Bluetooth với Voombox';
+  if (!P.esp) return;
+  drawSrc();
+  const c = current(), p = P[c], st = p.st, ok = ready(p);
+  const silent = p.link.connected && !p.heard && Date.now() - p.brokerAt > 15000;
+  const other = P[c === 'esp' ? 'pc' : 'esp'];
+  $('vbSub').textContent = p.online === false ? NAMES[c] + ' đang tắt'
+    : silent ? (c === 'esp' ? 'Không thấy mạch ESP32: có thể mã gõ sai, hoặc mạch đang tắt' : 'Không thấy máy tính: chương trình loa đang tắt')
+    : !p.link.connected ? 'Đang kết nối máy chủ…'
+    : !ok ? 'Đang chờ ' + LOW[c] + ' trả lời…'
+    : st && st.conn ? 'Voombox đang nối với ' + LOW[c]
+    : holds(other) ? 'Voombox đang nối với ' + LOW[c === 'esp' ? 'pc' : 'esp'] + ': chuyển Bluetooth sang ' + LOW[c] + ' để nghe'
+    : 'Voombox chưa nối Bluetooth với ' + LOW[c];
   document.querySelectorAll('.vbneed, #vbChips button').forEach((b) => { b.disabled = !ok; });
   const playing = !!(st && st.mu);
   const finding = !playing && asked && Date.now() - askedAt < 30000;
@@ -67,6 +70,7 @@ function draw() {
     $('vbVol').value = st.vol; $('vbVolV').textContent = st.vol + '%';
   }
   $('vbMute').classList.toggle('on', !!(st && st.mute));
+  $('vbNext').hidden = !(playing && topic);
 }
 
 function chips() {
@@ -79,71 +83,130 @@ function chips() {
 }
 
 function send(cmd, extra) {
-  const s = spk[active()];
-  if (!ready(s)) { toast('Loa này đang tắt'); return false; }
-  return s.link.send('cmd', JSON.stringify(Object.assign({ cmd }, extra || {})));
+  const c = current(), p = P[c];
+  if (!ready(p)) { toast(NAMES[c] + ' chưa sẵn sàng'); return false; }
+  return p.link.send('cmd', JSON.stringify(Object.assign({ cmd }, extra || {})));
 }
+// a topic: the server picks one of the first results at random (another one each time)
 function play(q) {
   q = (q || '').trim();
   if (!q) { toast('Gõ chủ đề trước đã'); return; }
   if (!send('play', { q: 'yt:' + q })) return;
-  asked = q; askedAt = Date.now();
-  $('vbQ').value = ''; toast('Loa tìm: ' + q + ' 🎵'); draw();
+  asked = q; askedAt = Date.now(); topic = q;
+  $('vbQ').value = ''; $('vbRes').hidden = true; toast('Đang tìm: ' + q + ' 🎵'); draw();
+}
+// one video from the list
+function playVideo(id, title) {
+  if (!send('play', { q: 'ytid:' + id })) return;
+  asked = title; askedAt = Date.now();
+  toast('Phát: ' + title); draw();
+}
+// several videos for a topic: the player asks the music server and answers on the "scene" leaf
+function search(q) {
+  q = (q || '').trim();
+  if (!q) { toast('Gõ chủ đề trước đã'); return; }
+  const c = current();
+  if (!send('search', { q })) return;
+  searching = q; topic = q;
+  const box = $('vbRes'); box.hidden = false;
+  box.innerHTML = '<div class="vbhint">Đang tìm "' + q.replace(/[<&"]/g, '') + '"…' +
+    (c === 'esp' && P.esp.st && P.esp.st.mu ? ' (mạch ESP32 dừng bài đang phát để tìm)' : '') + '</div>';
+  clearTimeout(search.t);
+  search.t = setTimeout(() => { if (searching) { box.innerHTML = '<div class="vbhint">Không nhận được kết quả, thử lại nhé.</div>'; searching = ''; } }, 45000);
+}
+const mmss = (d) => d >= 3600 ? Math.floor(d / 3600) + ' giờ ' + Math.round(d % 3600 / 60) + ' ph' : Math.round(d / 60) + ' phút';
+function results(r) {
+  searching = ''; clearTimeout(search.t);
+  const box = $('vbRes'); box.hidden = false; box.innerHTML = '';
+  if (!r.res.length) { box.innerHTML = '<div class="vbhint">Không thấy bài nào cho "' + String(r.q || '').replace(/[<&"]/g, '') + '".</div>'; return; }
+  r.res.forEach((v) => {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(v.id || '')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'vbneed';
+    const t = document.createElement('span'); t.textContent = '▶ ' + (v.t || v.id);
+    const d = document.createElement('small'); d.textContent = v.d ? mmss(v.d) : '';
+    b.append(t, d);
+    b.addEventListener('click', () => playVideo(v.id, v.t || ''));
+    box.appendChild(b);
+  });
 }
 
-function connect(key) {
-  const s = { key, link: null, online: null, st: null };
-  s.link = new ML.Link(key, (leaf, payload) => {
-    if (leaf === 'status') s.online = payload === 'online';
-    else if (leaf === 'state') { try { s.st = JSON.parse(payload); s.online = true; } catch (e) {} }
+function open1(name, key) {
+  const p = { link: null, online: null, st: null, heard: false, brokerAt: 0 };
+  p.link = new ML.Link(key, (leaf, payload) => {
+    p.heard = true;
+    if (leaf === 'status') p.online = payload === 'online';
+    else if (leaf === 'state') { try { p.st = JSON.parse(payload); p.online = true; } catch (e) {} }
+    else if (leaf === 'scene' && P[current()] === p) { try { const r = JSON.parse(payload); if (Array.isArray(r.res)) results(r); } catch (e) {} }
     draw();
   }, (state) => {
-    if (state === 'ready' && s.link.mq) s.link.mq.publish(s.link.k.base + 'hello', '1');  // the state, now
-    else if (state !== 'ready') s.online = null;
+    if (state === 'ready') p.brokerAt = Date.now();
+    if (state === 'ready' && p.link.mq) p.link.mq.publish(p.link.k.base + 'hello', '1');  // the state, now
+    else if (state !== 'ready') p.online = null;
     draw();
   });
-  spk.push(s);
-  s.link.open();
+  P[name] = p;
+  p.link.open();
 }
-
-function show(main) { $('vbSetup').hidden = main; $('vbMain').hidden = !main; $('vbCancel').hidden = !spk.length; }
+function connect(key) {
+  open1('esp', key);
+  open1('pc', pcKey(key));
+  show(true); draw();
+}
+function closeAll() { Object.keys(P).forEach((n) => { P[n].link.close(); delete P[n]; }); }
+function show(main) { $('vbSetup').hidden = main; $('vbMain').hidden = !main; }
 
 $('vbSave').addEventListener('click', () => {
   const k = ML.normKey($('vbKey').value);
   if (!ML.KEY_RE.test(k)) { toast('Mã gồm 12 chữ và số'); return; }
-  if (spk.some((s) => s.key === k)) { toast('Loa này đã có rồi'); return; }
-  $('vbKey').value = ''; connect(k); saveKeys();
-  pick = spk.length - 1; set(PICK, String(pick)); show(true); draw();
+  $('vbKey').value = ''; set(KEY, k); closeAll(); connect(k);
 });
-$('vbAdd').addEventListener('click', () => show(false));
-$('vbCancel').addEventListener('click', () => show(true));
 $('vbForget').addEventListener('click', () => {
-  const i = active(), s = spk[i];
-  if (!confirm('Bỏ "' + label(s, i) + '" khỏi trình duyệt này?')) return;
-  s.link.close(); spk.splice(i, 1); saveKeys();
-  pick = 0; set(PICK, '0');
-  if (spk.length) draw(); else show(false);
+  if (!confirm('Bỏ mã Loa Voombox khỏi trình duyệt này?')) return;
+  closeAll(); set(KEY, null); show(false);
 });
+document.querySelectorAll('#vbSrc button').forEach((b) => b.addEventListener('click', () => {
+  src = b.dataset.s; set(SRC, src); draw();
+}));
 $('vbForm').addEventListener('submit', (e) => { e.preventDefault(); play($('vbQ').value); });
+$('vbFind').addEventListener('click', () => search($('vbQ').value));
+$('vbNext').addEventListener('click', () => { if (topic) play(topic); });
 $('vbStop').addEventListener('click', () => { if (send('stop')) { asked = ''; toast('Đã dừng nhạc ⏹'); } });
 const vol = $('vbVol');
 vol.addEventListener('input', () => { $('vbVolV').textContent = vol.value + '%'; volAt = Date.now(); });
-vol.addEventListener('change', () => { volAt = Date.now(); if (send('volume', { v: +vol.value })) toast('Âm lượng Voombox ' + vol.value + '%'); });
+vol.addEventListener('change', () => { volAt = Date.now(); if (send('volume', { v: +vol.value })) toast('Âm lượng ' + vol.value + '%'); });
 $('vbMute').addEventListener('click', () => {
   const on = !$('vbMute').classList.contains('on');
-  if (send('mute', { v: on ? 1 : 0 })) { $('vbMute').classList.toggle('on', on); toast(on ? 'Đã tắt tiếng Voombox' : 'Đã bật tiếng Voombox'); }
+  if (send('mute', { v: on ? 1 : 0 })) { $('vbMute').classList.toggle('on', on); toast(on ? 'Đã tắt tiếng' : 'Đã bật tiếng'); }
 });
 
-let keys = [];
-try { keys = JSON.parse(get(KEYS, '[]')) || []; } catch (e) {}
-const old = get(OLD_KEY, '');
-if (ML.KEY_RE.test(old) && !keys.includes(old)) keys.unshift(old);
-set(OLD_KEY, null);
-keys.filter((k) => ML.KEY_RE.test(k)).forEach(connect);
-saveKeys();
-pick = Math.min(+get(PICK, '0') || 0, Math.max(0, spk.length - 1));
+// the card's earlier versions kept a list of keys (mochiLoaKeys): the board's key is the one to keep,
+// the PC's own key no longer exists. Try each; the first that answers as the board wins.
+function migrate(list) {
+  const tries = list.filter((k) => ML.KEY_RE.test(k));
+  set('mochiLoaKeys', null); set('mochiLoaPick', null);
+  if (!tries.length) { show(false); return; }
+  if (tries.length === 1) { set(KEY, tries[0]); connect(tries[0]); return; }
+  show(false);
+  $('vbSub').textContent = 'Đang tìm mạch ESP32…';
+  const probes = tries.map((k) => {
+    const l = new ML.Link(k, (leaf, payload) => {
+      if (leaf !== 'state' || get(KEY, '')) return;
+      try { if (!/máy tính/i.test(JSON.parse(payload).nm || '')) { set(KEY, k); probes.forEach((x) => x.close()); connect(k); } } catch (e) {}
+    }, (state) => { if (state === 'ready' && l.mq) l.mq.publish(l.k.base + 'hello', '1'); });
+    l.open();
+    return l;
+  });
+  setTimeout(() => probes.forEach((x) => x.close()), 30000);
+}
+
+src = get(SRC, '') || null;
+if (src && !NAMES[src]) src = null;
 chips();
 setInterval(draw, 5000);
-show(spk.length > 0);
-draw();
+const key = get(KEY, '');
+let old = [];
+try { old = JSON.parse(get('mochiLoaKeys', '[]')) || []; } catch (e) {}
+if (ML.KEY_RE.test(key)) { set('mochiLoaKeys', null); connect(key); }
+else if (old.length) migrate(old);
+else show(false);
 })();

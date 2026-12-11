@@ -6,11 +6,16 @@
 .vbnote { margin: 0 0 10px; color: var(--muted); }
 .vbcard .music { margin-bottom: 0; }
 .vbcard .gtoggle:disabled { opacity: .5; }
-.vbhead .btn + .btn { margin-left: -4px; }
-.vbspk { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
-.vbspk:empty { display: none; }
-.vbchip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.vbchip.on { border-color: transparent; background: var(--grad); color: #fff; }
-.vbchip i { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
-.vbchip i.ok { background: #2ecc71; } .vbchip i.idle { background: #f5b041; }
-#vbCancel { margin-top: 8px; }
+.vbsrc { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.vbsrc > span { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.vbsrc button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.vbsrc button.on { border-color: transparent; background: var(--grad); color: #fff; }
+.vbsrc i { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
+.vbsrc i.ok { background: #2ecc71; } .vbsrc i.idle { background: #f5b041; }
+#vbNext { margin-right: 6px; }
+.vbres { display: grid; gap: 6px; margin-top: 10px; }
+.vbres .vbhint { color: var(--muted); font-size: 13px; padding: 4px 2px; }
+.vbres button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface-solid); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.vbres button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vbres button small { color: var(--muted); flex: none; }
+.vbres button:hover { border-color: transparent; box-shadow: 0 0 0 2px var(--accent, #c86dd7) inset; }
